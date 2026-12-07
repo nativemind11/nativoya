@@ -424,3 +424,71 @@ tbody tr:not(:last-child) td { border-bottom: 1px solid var(--color-border); }
 .hidden { display: none !important; }
 [dir] .flip-icon { transform: scaleX(1); }
 html[lang="en"] .flip-icon { transform: scaleX(-1); }
+
+/* ==========================================================================
+   Mobile fixes (phones)
+   ========================================================================== */
+html { -webkit-text-size-adjust: 100%; }
+body { overflow-x: clip; }
+
+/* mobile menu opened by the hamburger button */
+@media (max-width: 860px) {
+  .nav { flex-wrap: wrap; }
+  .nav-links.open {
+    display: flex; flex-direction: column; align-items: stretch;
+    width: 100%; order: 5; gap: 4px; padding: 8px 0 4px;
+  }
+  .nav-links.open a { display: block; padding: 10px 12px; border-radius: var(--radius-input); }
+  .nav-links.open a:hover { background: var(--color-pill-bg); }
+  .dash-sidebar { position: static; }
+}
+
+@media (max-width: 640px) {
+  /* fixed backgrounds cause zoom/jank on mobile browsers */
+  body { background-attachment: scroll; background-size: 32px 32px; }
+
+  .container { padding: 0 16px; }
+  .section { padding: 36px 0; }
+  .card { padding: 20px; }
+  .card-compact { padding: 16px; }
+
+  /* header: logo + language + menu on row 1, account buttons on row 2 */
+  .nav { padding: 10px 14px; gap: 8px; }
+  .logo { font-size: 1.25rem; }
+  .nav-actions { order: 3; width: 100%; justify-content: space-between; gap: 8px; }
+  .nav-actions .btn { flex: 1; padding: 9px 10px; font-size: 0.85rem; }
+  .nav-toggle { margin-inline-start: auto; }
+
+  /* hero */
+  .hero { padding: 40px 0 32px; }
+  .hero p.lead { font-size: 1rem; margin: 14px auto 22px; }
+  .hero-actions { flex-direction: column; align-items: stretch; }
+  .hero-actions .btn { width: 100%; }
+  .stats-row { margin-top: 32px; gap: 12px; }
+  .stat-card { padding: 16px; }
+  .stat-card .num { font-size: 1.7rem; }
+  .dual-cta { margin: 32px 0; gap: 16px; }
+  .section-head { margin-bottom: 26px; }
+
+  /* inputs at 16px stop iOS from auto-zooming the page when focused */
+  input[type="text"], input[type="email"], input[type="tel"],
+  input[type="password"], input[type="number"], select, textarea { font-size: 16px; }
+
+  /* chat */
+  .msg-row { max-width: 92%; }
+  .chat-shell { height: auto; }
+  .chat-messages { max-height: 60vh; }
+
+  /* footer */
+  .footer-grid { grid-template-columns: 1fr; }
+  .footer-bottom { flex-direction: column; align-items: flex-start; }
+
+  /* tables scroll inside their wrapper instead of stretching the page */
+  .table-wrap table { min-width: 560px; }
+  th, td { padding: 10px 12px; }
+}
+
+@media (max-width: 380px) {
+  .lang-switch button { padding: 5px 9px; }
+  .stat-card .label { font-size: 0.8rem; }
+}

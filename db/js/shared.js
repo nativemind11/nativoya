@@ -454,7 +454,7 @@ const NM = (() => {
 
   function toggleMobileNav() {
     const links = document.querySelector(".nav-links");
-    if (links) links.classList.toggle("hidden");
+    if (links) links.classList.toggle("open");
   }
 
   // ---- tiny mock backend (localStorage) ----
