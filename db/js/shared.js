@@ -459,10 +459,10 @@ const NM = (() => {
 
   // ---- tiny mock backend (localStorage) ----
   function seedCounters() {
-    if (!localStorage.getItem("nm_stats")) {
-      localStorage.setItem("nm_stats", JSON.stringify({ guides: 482, languages: 34, countries: 61 }));
-    }
-    return JSON.parse(localStorage.getItem("nm_stats"));
+    // Always overwrite so visitors with an old cached value (e.g. 482) get the updated number
+    const stats = { guides: 1700, languages: 34, countries: 61 };
+    localStorage.setItem("nm_stats", JSON.stringify(stats));
+    return stats;
   }
 
   function currentUser() {
