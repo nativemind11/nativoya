@@ -5,6 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Join your language group — Nativoya</title>
 <meta name="description" content="Get paid in dollars to train AI. Pick your language and join its WhatsApp group.">
+<link rel="canonical" href="https://nativoya.click/join.html">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Nativoya">
+<meta property="og:url" content="https://nativoya.click/join.html">
+<meta property="og:title" content="Get paid in dollars to train AI — Nativoya">
+<meta property="og:description" content="Real online tasks for freelancers. Pick your language, join its WhatsApp group and start working.">
+<meta property="og:image" content="https://nativoya.click/assets/og-image.png">
+<meta property="og:image:alt" content="Nativoya — get paid to train AI">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Get paid in dollars to train AI — Nativoya">
+<meta name="twitter:description" content="Real online tasks for freelancers. Pick your language, join its WhatsApp group and start working.">
+<meta name="twitter:image" content="https://nativoya.click/assets/og-image.png">
 <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
 <link rel="stylesheet" href="css/style.css">
 <style>
@@ -16,6 +30,17 @@
   .join-hero p { margin:0 auto 14px; max-width:420px; color:var(--color-text-muted); line-height:1.7; font-size:.95rem; }
   .join-chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
   .join-chips span { background:#fff; border:1px solid var(--color-border); border-radius:999px; padding:6px 12px; font-size:.8rem; font-weight:700; color:var(--color-pill-text); }
+  .join-stats { display:flex; gap:10px; justify-content:center; margin:14px 0 0; }
+  .join-stat { flex:1 1 0; max-width:200px; background:#fff; border:1px solid var(--color-border); border-radius:14px; padding:12px 8px; text-align:center; }
+  .join-stat b { display:block; font-size:1.35rem; color:var(--color-primary-blue); font-weight:800; line-height:1.2; }
+  .join-stat small { color:var(--color-text-muted); font-size:.78rem; }
+  .join-free { margin-top:14px; background:#DDF5E8; color:#0F5C34; border-radius:14px; padding:12px; font-weight:800; }
+  .join-spots { margin-top:10px; display:inline-block; background:#FDEBD0; color:#9A5B0B; border-radius:999px; padding:3px 12px; font-size:.8rem; font-weight:700; }
+  .join-steps { list-style:none; margin:18px 0 0; padding:0; display:grid; gap:10px; text-align:start; }
+  .join-steps li { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--color-border); border-radius:14px; padding:12px 14px; }
+  .join-steps .n { flex:0 0 32px; height:32px; border-radius:50%; background:var(--gradient-primary); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; }
+  .join-steps b { display:block; font-size:.95rem; color:var(--color-text-dark); }
+  .join-steps small { color:var(--color-text-muted); font-size:.82rem; }
   .join-wrap { max-width: 460px; margin: 0 auto; padding: 36px 16px 60px; }
   .join-brand { display:flex; align-items:center; justify-content:center; gap:10px; font-weight:800; font-size:1.25rem; margin-bottom:22px; color:var(--color-text-dark); }
   .join-brand img { width:34px; height:34px; }
@@ -47,6 +72,13 @@
     <h2><span data-i18n="heroA">Get paid in dollars</span> <em data-i18n="heroB">to train AI</em></h2>
     <p data-i18n="heroSub">Real online tasks for freelancers: voice recording, transcription, translation and more. Join your language group and start working.</p>
     <div class="join-chips"><span data-i18n="chip1">💵 Paid in dollars</span><span data-i18n="chip2">🏠 Work from anywhere</span><span data-i18n="chip3">🌍 Your language, your group</span></div>
+    <div class="join-free" id="free" data-i18n="free" style="display:none">✅ 100% free to join — no fees at all</div>
+    <div class="join-stats" id="stats" style="display:none"><div class="join-stat" id="statMembers" style="display:none"><b id="vMembers"></b><small data-i18n="stat1">Members in our groups</small></div><div class="join-stat" id="statLangs" style="display:none"><b id="vLangs"></b><small data-i18n="stat3">Languages</small></div><div class="join-stat" id="statPaid" style="display:none"><b id="vPaid" dir="ltr"></b><small data-i18n="stat2">Paid to our team</small></div></div>
+    <ol class="join-steps">
+      <li><span class="n">1</span><div><b data-i18n="s1">Sign up</b><small data-i18n="s1d">Enter your first name and choose your language.</small></div></li>
+      <li><span class="n">2</span><div><b data-i18n="s2">Join your language group</b><small data-i18n="s2d">Open your language's WhatsApp group.</small></div></li>
+      <li><span class="n">3</span><div><b data-i18n="s3">Receive tasks</b><small data-i18n="s3d">Tasks are shared in the group, and you get paid for your work.</small></div></li>
+    </ol>
   </div>
 
   <div class="card join-card" id="formCard">
@@ -69,7 +101,7 @@
     <p class="text-muted" id="rHi" style="margin:14px 0 0;"></p>
     <div class="join-group">
       <div class="join-ico"><svg viewBox="0 0 24 24"><path d="M12.04 2a9.93 9.93 0 0 0-8.5 15.07L2 22l5.07-1.5A9.94 9.94 0 1 0 12.04 2Zm5.8 14.1c-.25.7-1.45 1.34-2 1.4-.52.06-1.17.09-1.88-.12-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.9-4.27-5.05-4.47-.15-.2-1.2-1.6-1.2-3.05 0-1.45.76-2.16 1.03-2.46.27-.3.6-.37.8-.37h.57c.18 0 .43-.07.67.51.25.6.84 2.05.92 2.2.07.15.12.32.02.52-.1.2-.15.32-.3.5-.15.17-.31.38-.44.51-.15.15-.3.31-.13.6.17.3.77 1.27 1.65 2.05 1.14 1 2.1 1.32 2.4 1.47.3.15.47.12.65-.07.17-.2.75-.87.95-1.17.2-.3.4-.25.67-.15.27.1 1.72.81 2.02.96.3.15.5.22.57.35.07.12.07.72-.18 1.42Z"/></svg></div>
-      <div><div class="join-gname" id="rGroup"></div><div class="join-glang" id="rGlang"></div></div>
+      <div><div class="join-gname" id="rGroup"></div><div class="join-glang" id="rGlang"></div><span class="join-spots" id="rSpots" style="display:none"></span></div>
     </div>
     <a class="btn-wa" id="rLink" href="#" target="_blank" rel="noopener noreferrer" data-i18n="open">Join the WhatsApp group</a>
     <button class="join-back" id="back" type="button" data-i18n="back">Back</button>
@@ -85,7 +117,8 @@
   // English is the default; the visitor can switch to Arabic (remembered on this device).
   const T = {
     en: {
-      heroA: "Get paid in dollars", heroB: "to train AI", heroSub: "Real online tasks for freelancers: voice recording, transcription, translation and more. Join your language group and start working.", chip1: "💵 Paid in dollars", chip2: "🏠 Work from anywhere", chip3: "🌍 Your language, your group",
+      heroA: "Get paid in dollars", heroB: "to train AI", heroSub: "Real online tasks for freelancers: voice recording, transcription, translation and more. Join your language group and start working.", chip1: "💵 Paid in dollars", chip2: "🏠 Work from anywhere", chip3: "🌍 Your language, your group", free: "✅ 100% free to join — no fees at all", stat1: "Members in our groups", stat2: "Paid to our team", stat3: "Languages", spots: (n) => n + (n === 1 ? " spot left" : " spots left"),
+      s1: "Sign up", s1d: "Enter your first name and choose your language.", s2: "Join your language group", s2d: "Open your language's WhatsApp group.", s3: "Receive tasks", s3d: "Tasks are shared in the group, and you get paid for your work.",
       title: "Join your language group", sub: "Enter your first name, choose your gender and language, and we'll open your WhatsApp group right away.",
       name: "First name", namePh: "e.g. Ahmed", gender: "Gender", male: "Male", female: "Female", lang: "Language",
       loading: "Loading…", choose: "Choose your language", none: "No languages available right now", loadFail: "Couldn't load the languages",
@@ -96,7 +129,8 @@
       eMany: "Too many attempts. Please wait a minute and try again.", eGeneric: "Something went wrong. Please try again.", eLink: "This link isn't valid. Please contact the admin.", toggle: "العربية",
     },
     ar: {
-      heroA: "اكسب بالدولار", heroB: "من تدريب الذكاء الاصطناعي", heroSub: "مهام أونلاين حقيقية للفريلانسرز: تسجيل صوتي، تفريغ نصي، ترجمة وغيرها. انضم لجروب لغتك وابدأ الشغل.", chip1: "💵 الدفع بالدولار", chip2: "🏠 اشتغل من أي مكان", chip3: "🌍 لغتك، جروبك",
+      heroA: "اكسب بالدولار", heroB: "من تدريب الذكاء الاصطناعي", heroSub: "مهام أونلاين حقيقية للفريلانسرز: تسجيل صوتي، تفريغ نصي، ترجمة وغيرها. انضم لجروب لغتك وابدأ الشغل.", chip1: "💵 الدفع بالدولار", chip2: "🏠 اشتغل من أي مكان", chip3: "🌍 لغتك، جروبك", free: "✅ مجاني تمامًا — مفيش أي رسوم", stat1: "عضو في جروباتنا", stat2: "اتحوّل للفريق", stat3: "لغة متاحة", spots: (n) => "باقي " + n + (n === 1 ? " مكان" : " أماكن"),
+      s1: "سجّل", s1d: "اكتب اسمك الأول واختار لغتك.", s2: "ادخل جروب لغتك", s2d: "افتح جروب الواتساب الخاص بلغتك.", s3: "استلم مهام", s3d: "المهام بتنزل في الجروب، وبتقبض مقابل شغلك.",
       title: "انضم لجروب لغتك", sub: "اكتب اسمك الأول واختار نوعك ولغتك، وهنفتحلك جروب الواتساب الخاص بيها علطول.",
       name: "اسمك الأول", namePh: "مثال: أحمد", gender: "النوع", male: "ذكر", female: "أنثى", lang: "اللغة",
       loading: "جاري التحميل…", choose: "اختار لغتك", none: "مفيش لغات متاحة حاليًا", loadFail: "تعذر تحميل اللغات",
@@ -107,7 +141,7 @@
       eMany: "محاولات كتير، استنى دقيقة وجرّب تاني", eGeneric: "حصل خطأ، حاول تاني.", eLink: "اللينك مش صالح، كلّم الإدارة.", toggle: "English",
     },
   };
-  let ui = "en", languages = null, loadState = "loading", shown = null;
+  let ui = "en", languages = null, loadState = "loading", shown = null, info = null;
   try { const saved = localStorage.getItem("join_ui") || new URLSearchParams(location.search).get("ui"); if (saved === "ar" || saved === "en") ui = saved; } catch (_) {}
 
   function fillLanguages() {
@@ -128,9 +162,27 @@
     document.querySelectorAll("[data-i18n-ph]").forEach((e) => (e.placeholder = t[e.dataset.i18nPh]));
     $("uiToggle").textContent = t.toggle;
     fillLanguages();
-    if (shown) { $("rHi").textContent = t.hi(shown.name); $("rGlang").textContent = t.groupOf(shown.language); }
+    if (shown) { $("rHi").textContent = t.hi(shown.name); $("rGlang").textContent = t.groupOf(shown.language); renderSpots(); }
     errEl.textContent = "";
   }
+
+  function renderSpots() {
+    const el = $("rSpots");
+    if (shown && shown.spots != null) { el.textContent = T[ui].spots(shown.spots); el.style.display = ""; } else el.style.display = "none";
+  }
+
+  // optional extras the head leader switched on
+  function renderInfo() {
+    if (!info) return;
+    const fmt = (n) => Number(n).toLocaleString("en-US");
+    $("free").style.display = info.free ? "" : "none";
+    const stat = (box, val, text) => { $(box).style.display = text ? "" : "none"; $(val).textContent = text; };
+    stat("statMembers", "vMembers", info.members ? fmt(info.members) : "");
+    stat("statLangs", "vLangs", info.languages ? fmt(info.languages) : "");
+    stat("statPaid", "vPaid", info.paid || "");
+    $("stats").style.display = info.members || info.languages || info.paid ? "" : "none";
+  }
+  async function loadInfo() { try { info = await call("/info"); renderInfo(); } catch (_) { /* extras are optional */ } }
 
   async function call(path, opts) {
     let res;
@@ -159,9 +211,9 @@
     try {
       const r = await call("/pick", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, gender, language }) });
       if (!/^https:\/\//.test(r.url)) throw new Error(t.eLink);
-      shown = { name, language: r.language };
+      shown = { name, language: r.language, spots: r.spotsLeft == null ? null : r.spotsLeft };
       $("rLang").textContent = r.language; $("rHi").textContent = t.hi(name); $("rGroup").textContent = r.groupName; $("rGlang").textContent = t.groupOf(r.language);
-      $("rLink").href = r.url;
+      $("rLink").href = r.url; renderSpots();
       $("formCard").style.display = "none"; $("hero").style.display = "none"; $("resultCard").style.display = "";
     } catch (e) { errEl.textContent = e.message; }
     finally { goBtn.disabled = false; goBtn.textContent = T[ui].go; }
@@ -170,7 +222,7 @@
   $("back").addEventListener("click", () => { shown = null; $("resultCard").style.display = "none"; $("hero").style.display = ""; $("formCard").style.display = ""; });
   $("uiToggle").addEventListener("click", () => { ui = ui === "en" ? "ar" : "en"; try { localStorage.setItem("join_ui", ui); } catch (_) {} applyUi(); });
   nameEl.addEventListener("keydown", (e) => { if (e.key === "Enter") goBtn.click(); });
-  applyUi(); loadLanguages();
+  applyUi(); loadLanguages(); loadInfo();
 })();
 </script>
 </body>

@@ -19,6 +19,8 @@
   .jl-pill.off { background:#FDEBD0; color:#B9770E; }
   .jl-actions { display:flex; gap:8px; flex-wrap:wrap; }
   .jl-actions .btn { padding:6px 14px; font-size:.82rem; }
+  .jl-check { display:flex; align-items:center; gap:8px; cursor:pointer; font-weight:700; }
+  .jl-check input { width:auto; }
   .jl-msg { min-height:1.2em; font-size:.88rem; margin-top:10px; }
 </style>
 </head>
@@ -45,12 +47,32 @@
       </div>
 
       <div class="card" style="margin-top:20px;">
+        <h3>اللي جم من الصفحة (ظاهر ليك بس)</h3>
+        <div style="font-size:1.8rem;font-weight:800;color:var(--color-primary-blue);" id="vTotal">—</div>
+        <p class="text-muted" style="margin:0;" id="vGender"></p>
+        <p class="hint">ده عدد المرات اللي ظهر فيها كارت الجروب لزائر. مش معناه إن كلهم دخلوا الواتساب، ولو حد جرّب مرتين بيتحسب مرتين.</p>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <h3>إضافات الصفحة العامة (اختيارية)</h3>
+        <p class="text-muted" style="margin-top:0;">اكتب الأرقام من جروبات الواتساب، وكل واحد تقدر تظهره أو تخفيه.</p>
+        <div class="field"><label class="jl-check"><input type="checkbox" id="sMembersOn"> أظهر عدد الأعضاء في الجروبات</label><input type="number" id="sMembers" min="0" max="10000000" placeholder="مثال: 1500" style="margin-top:6px;"></div>
+        <div class="field"><label class="jl-check"><input type="checkbox" id="sLangsOn"> أظهر عدد اللغات</label><input type="number" id="sLangs" min="0" max="10000000" placeholder="مثال: 6" style="margin-top:6px;"></div>
+        <div class="field"><label class="jl-check"><input type="checkbox" id="sPaidOn"> أظهر المبالغ اللي اتحوّلت للفريق</label><input type="text" id="sPaid" maxlength="40" dir="ltr" placeholder="e.g. $12,000+" style="margin-top:6px;"></div>
+        <div class="field"><label class="jl-check"><input type="checkbox" id="sSpotsOn"> أظهر "باقي كام مكان" على كارت الجروب</label><div class="hint">العدد نفسه بتكتبه وتحدّثه بإيدك في بيانات كل جروب تحت.</div></div>
+        <div class="field"><label class="jl-check"><input type="checkbox" id="sFreeOn"> أظهر "مجاني تمامًا — مفيش أي رسوم"</label><div class="hint">علّم عليها بس لو فعلًا مفيش أي رسوم.</div></div>
+        <div class="flex gap-8"><button class="btn btn-primary" id="sSave" type="button">حفظ الإعدادات</button></div>
+        <div class="jl-msg" id="sMsg"></div>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
         <h3 id="formTitle">إضافة جروب</h3>
         <div class="grid-2">
           <div class="field"><label for="fLang">اللغة (اللي هتظهر في قايمة الاختيار — يفضّل بالإنجليزي)</label><input type="text" id="fLang" maxlength="60" placeholder="e.g. English, Arabic, French"></div>
           <div class="field"><label for="fName">اسم الكارت (العنوان اللي هيظهر للناس على الكارت)</label><input type="text" id="fName" maxlength="100" placeholder="e.g. English Voice Team"></div>
           <div class="field"><label for="fUrl">لينك جروب الواتساب</label><input type="url" id="fUrl" dir="ltr" placeholder="https://chat.whatsapp.com/..."></div>
           <div class="field"><label for="fOrder">الترتيب (الأصغر يظهر الأول)</label><input type="number" id="fOrder" min="0" max="9999" value="0"></div>
+          <div class="field"><label for="fSpots">الأماكن الفاضلة في الجروب (اختياري)</label><input type="number" id="fSpots" min="0" max="100000" placeholder="سيبها فاضية عشان متظهرش"><div class="hint">لو كتبت 0 الجروب بيتعامل إنه ممتلي ومبيظهرش للناس. اكتب الرقم بإيدك وحدّثه كل فترة.</div></div>
         </div>
         <div class="flex gap-8">
           <button class="btn btn-primary" id="saveBtn" type="button">إضافة</button>
@@ -92,7 +114,7 @@
       top.appendChild(el("span", "jl-pill" + (l.isActive ? "" : " off"), l.isActive ? "شغّال" : "موقوف"));
       top.appendChild(el("span", "jl-name", l.language + " — " + l.groupName));
       main.appendChild(top); main.appendChild(el("div", "jl-url", l.url));
-      main.appendChild(el("div", "jl-count", l.visits + " شخص دخلوا من اللينك ده · ترتيب " + l.sortOrder));
+      main.appendChild(el("div", "jl-count", l.visits + " شخص دخلوا من اللينك ده · ترتيب " + l.sortOrder + (l.spotsLeft == null ? "" : " · باقي " + l.spotsLeft + " مكان" + (l.spotsLeft === 0 ? " (ممتلي — مخفي عن الناس)" : ""))));
       const act = el("div", "jl-actions");
       const tgl = el("button", "btn btn-secondary", l.isActive ? "إيقاف" : "تشغيل"); tgl.onclick = () => patch(l.id, { isActive: !l.isActive });
       const edt = el("button", "btn btn-secondary", "تعديل"); edt.onclick = () => startEdit(l);
@@ -112,19 +134,19 @@
   }
   function startEdit(l) {
     editingId = l.id;
-    $("fLang").value = l.language; $("fName").value = l.groupName; $("fUrl").value = l.url; $("fOrder").value = l.sortOrder;
+    $("fLang").value = l.language; $("fName").value = l.groupName; $("fUrl").value = l.url; $("fOrder").value = l.sortOrder; $("fSpots").value = l.spotsLeft == null ? "" : l.spotsLeft;
     $("formTitle").textContent = "تعديل جروب"; $("saveBtn").textContent = "حفظ التعديل"; $("cancelBtn").style.display = "";
     say(""); window.scrollTo({ top: 0, behavior: "smooth" });
   }
   function resetForm() {
-    editingId = null; ["fLang", "fName", "fUrl"].forEach((i) => ($(i).value = "")); $("fOrder").value = 0;
+    editingId = null; ["fLang", "fName", "fUrl"].forEach((i) => ($(i).value = "")); $("fOrder").value = 0; $("fSpots").value = "";
     $("formTitle").textContent = "إضافة جروب"; $("saveBtn").textContent = "إضافة"; $("cancelBtn").style.display = "none";
   }
   $("cancelBtn").addEventListener("click", () => { resetForm(); say(""); });
 
   $("saveBtn").addEventListener("click", async () => {
     say("");
-    const body = { language: $("fLang").value, groupName: $("fName").value, url: $("fUrl").value, sortOrder: Number($("fOrder").value) || 0 };
+    const body = { language: $("fLang").value, groupName: $("fName").value, url: $("fUrl").value, sortOrder: Number($("fOrder").value) || 0, spotsLeft: $("fSpots").value === "" ? null : Number($("fSpots").value) };
     $("saveBtn").disabled = true;
     try {
       if (editingId) await NM.apiFetch("/api/join/links/" + editingId, { method: "PATCH", body: JSON.stringify(body) });
@@ -134,7 +156,32 @@
     finally { $("saveBtn").disabled = false; }
   });
 
-  load();
+  // ---- page extras (show / hide) ----
+  function sayS(text, ok) { const m = $("sMsg"); m.textContent = text || ""; m.style.color = ok ? "var(--color-success)" : "var(--color-danger)"; }
+  async function loadSettings() {
+    $("sSave").disabled = true; // don't allow saving before the current switches are loaded
+    try {
+      const x = await NM.apiFetch("/api/join/settings");
+      $("sMembersOn").checked = x.showMembers; $("sLangsOn").checked = x.showLanguages; $("sPaidOn").checked = x.showPaid;
+      $("sMembers").value = x.membersCount ?? ""; $("sLangs").value = x.languagesCount ?? ""; $("sPaid").value = x.paidText;
+      $("sSpotsOn").checked = x.showSpots; $("sFreeOn").checked = x.showFree;
+      $("vTotal").textContent = x.visits.total; $("vGender").textContent = "ذكور: " + x.visits.male + " · إناث: " + x.visits.female;
+      $("sSave").disabled = false;
+    } catch (e) { sayS(e.message); }
+  }
+  $("sSave").addEventListener("click", async () => {
+    sayS(""); $("sSave").disabled = true;
+    try {
+      await NM.apiFetch("/api/join/settings", { method: "PUT", body: JSON.stringify({
+        showMembers: $("sMembersOn").checked, membersCount: $("sMembers").value, showLanguages: $("sLangsOn").checked, languagesCount: $("sLangs").value, showPaid: $("sPaidOn").checked, paidText: $("sPaid").value,
+        showSpots: $("sSpotsOn").checked, showFree: $("sFreeOn").checked,
+      }) });
+      sayS("اتحفظت الإعدادات ✓", true);
+    } catch (e) { sayS(e.message); }
+    finally { $("sSave").disabled = false; }
+  });
+
+  load(); loadSettings();
 })();
 </script>
 </body>
