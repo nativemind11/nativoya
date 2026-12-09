@@ -61,6 +61,33 @@
   .btn-wa { display:block; text-align:center; background:#25D366; color:#052e12; font-weight:800; border-radius:12px; padding:14px; font-size:1.02rem; }
   .btn-wa:hover { filter:brightness(.96); text-decoration:none; }
   .join-back { display:block; width:100%; margin-top:12px; background:none; border:0; color:var(--color-text-muted); font:inherit; cursor:pointer; }
+  /* desktop: intro and form side by side, compact enough to fit without scrolling */
+  @media (min-width: 900px) {
+    .join-wrap { max-width:980px; display:grid; grid-template-columns:minmax(0,1fr) 420px; column-gap:32px; align-items:center; align-content:center; min-height:100vh; box-sizing:border-box; padding:10px 16px; }
+    .join-brand { grid-column:1; grid-row:1; justify-content:flex-start; margin:0 0 10px; }
+    .join-top { grid-column:2; grid-row:1; margin:0 0 10px; }
+    .join-hero { grid-column:1; grid-row:2; margin:0; }
+    #formCard, #resultCard { grid-column:2; grid-row:2; margin:0; }
+    .join-wrap.picked { grid-template-columns:460px; justify-content:center; }
+    .join-wrap.picked > * { grid-column:1; }
+    .join-wrap.picked .join-top { grid-row:3; justify-content:center; margin-top:10px; }
+    .join-wrap.picked .join-brand { justify-content:center; }
+    .join-hero h2 { font-size:1.55rem; margin-bottom:6px; }
+    .join-hero p { max-width:none; margin-bottom:8px; line-height:1.5; font-size:.9rem; }
+    .join-chips span { padding:4px 10px; font-size:.76rem; }
+    .join-free { margin-top:8px; padding:7px; }
+    .join-stats { margin-top:8px; }
+    .join-stat { padding:6px; }
+    .join-stat b { font-size:1.15rem; }
+    .join-steps { margin-top:8px; gap:6px; }
+    .join-steps li { padding:6px 12px; }
+    #formCard { padding:20px 24px; }
+    #formCard h1 { font-size:1.25rem; }
+    #formCard > p.text-muted { margin-bottom:10px !important; line-height:1.5 !important; font-size:.88rem; }
+    #formCard .field { margin-bottom:10px; }
+    #formCard input[type="text"], #formCard select, .join-gender span { padding-top:8px; padding-bottom:8px; }
+    .join-err { margin-bottom:6px; }
+  }
 </style>
 </head>
 <body>
@@ -214,12 +241,12 @@
       shown = { name, language: r.language, spots: r.spotsLeft == null ? null : r.spotsLeft };
       $("rLang").textContent = r.language; $("rHi").textContent = t.hi(name); $("rGroup").textContent = r.groupName; $("rGlang").textContent = t.groupOf(r.language);
       $("rLink").href = r.url; renderSpots();
-      $("formCard").style.display = "none"; $("hero").style.display = "none"; $("resultCard").style.display = "";
+      $("formCard").style.display = "none"; $("hero").style.display = "none"; $("resultCard").style.display = ""; document.querySelector(".join-wrap").classList.add("picked");
     } catch (e) { errEl.textContent = e.message; }
     finally { goBtn.disabled = false; goBtn.textContent = T[ui].go; }
   });
 
-  $("back").addEventListener("click", () => { shown = null; $("resultCard").style.display = "none"; $("hero").style.display = ""; $("formCard").style.display = ""; });
+  $("back").addEventListener("click", () => { shown = null; $("resultCard").style.display = "none"; $("hero").style.display = ""; document.querySelector(".join-wrap").classList.remove("picked"); $("formCard").style.display = ""; });
   $("uiToggle").addEventListener("click", () => { ui = ui === "en" ? "ar" : "en"; try { localStorage.setItem("join_ui", ui); } catch (_) {} applyUi(); });
   nameEl.addEventListener("keydown", (e) => { if (e.key === "Enter") goBtn.click(); });
   applyUi(); loadLanguages(); loadInfo();
