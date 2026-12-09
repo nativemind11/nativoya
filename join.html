@@ -27,29 +27,23 @@
 <link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
 <link rel="stylesheet" href="css/style.css">
 <style>
-  .join-top { display:flex; justify-content:flex-end; margin-bottom:6px; }
-  .join-top button { background:#fff; border:1px solid var(--color-border); border-radius:999px; padding:6px 14px; font:inherit; font-size:.85rem; font-weight:700; cursor:pointer; color:var(--color-primary-blue); }
-  .join-hero { text-align:center; margin:0 0 22px; }
-  .join-hero h2 { font-size:1.7rem; line-height:1.3; margin:0 0 10px; color:var(--color-text-dark); }
-  .join-hero h2 em { font-style:normal; background:var(--gradient-primary); -webkit-background-clip:text; background-clip:text; color:transparent; }
-  .join-hero p { margin:0 auto 14px; max-width:420px; color:var(--color-text-muted); line-height:1.7; font-size:.95rem; }
-  .join-chips { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }
-  .join-chips span { background:#fff; border:1px solid var(--color-border); border-radius:999px; padding:6px 12px; font-size:.8rem; font-weight:700; color:var(--color-pill-text); }
-  .join-stats { display:flex; gap:10px; justify-content:center; margin:14px 0 0; }
-  .join-stat { flex:1 1 0; max-width:200px; background:#fff; border:1px solid var(--color-border); border-radius:14px; padding:12px 8px; text-align:center; }
-  .join-stat b { display:block; font-size:1.35rem; color:var(--color-primary-blue); font-weight:800; line-height:1.2; }
-  .join-stat small { color:var(--color-text-muted); font-size:.78rem; }
-  .join-free { margin-top:14px; background:#DDF5E8; color:#0F5C34; border-radius:14px; padding:12px; font-weight:800; }
+  .join-top { display:flex; justify-content:flex-end; }
+  .join-top button { background:#fff; border:1px solid var(--color-border); border-radius:999px; padding:4px 12px; font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; color:var(--color-primary-blue); }
+  .join-steps { list-style:none; margin:0 0 10px; padding:0; display:flex; flex-wrap:wrap; gap:4px 12px; font-size:.78rem; color:var(--color-text-muted); }
+  .join-steps b { color:var(--color-primary-blue); margin-inline-end:3px; }
+  .join-free { margin:0 0 10px; background:#DDF5E8; color:#0F5C34; border-radius:8px; padding:5px 8px; font-size:.8rem; font-weight:700; text-align:center; }
+  .join-stats { display:flex; gap:6px; margin:0 0 12px; }
+  .join-stat { flex:1 1 0; border:1px solid var(--color-border); border-radius:10px; padding:5px 3px; text-align:center; line-height:1.3; }
+  .join-stat b { display:block; font-size:.95rem; color:var(--color-primary-blue); }
+  .join-stat small { color:var(--color-text-muted); font-size:.68rem; }
   .join-spots { margin-top:10px; display:inline-block; background:#FDEBD0; color:#9A5B0B; border-radius:999px; padding:3px 12px; font-size:.8rem; font-weight:700; }
-  .join-steps { list-style:none; margin:18px 0 0; padding:0; display:grid; gap:10px; text-align:start; }
-  .join-steps li { display:flex; align-items:center; gap:12px; background:#fff; border:1px solid var(--color-border); border-radius:14px; padding:12px 14px; }
-  .join-steps .n { flex:0 0 32px; height:32px; border-radius:50%; background:var(--gradient-primary); color:#fff; font-weight:800; display:flex; align-items:center; justify-content:center; }
-  .join-steps b { display:block; font-size:.95rem; color:var(--color-text-dark); }
-  .join-steps small { color:var(--color-text-muted); font-size:.82rem; }
-  .join-wrap { max-width: 460px; margin: 0 auto; padding: 36px 16px 60px; }
-  .join-brand { display:flex; align-items:center; justify-content:center; gap:10px; font-weight:800; font-size:1.25rem; margin-bottom:22px; color:var(--color-text-dark); }
-  .join-brand img { width:34px; height:34px; }
-  .join-card h1 { font-size:1.45rem; margin:0 0 6px; }
+  .join-wrap { max-width:440px; margin:0 auto; padding:12px 12px 24px; }
+  .join-card { padding:18px 16px; }
+  .join-card .field { margin-bottom:12px; }
+  .join-head { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .join-brand { display:flex; align-items:center; gap:8px; font-weight:800; font-size:1.05rem; color:var(--color-text-dark); }
+  .join-brand img { width:28px; height:28px; }
+  .join-card h1 { font-size:1.25rem; margin:0 0 6px; }
   .join-gender { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .join-gender label { margin:0; cursor:pointer; }
   .join-gender input { position:absolute; opacity:0; pointer-events:none; }
@@ -66,56 +60,24 @@
   .btn-wa { display:block; text-align:center; background:#25D366; color:#052e12; font-weight:800; border-radius:12px; padding:14px; font-size:1.02rem; }
   .btn-wa:hover { filter:brightness(.96); text-decoration:none; }
   .join-back { display:block; width:100%; margin-top:12px; background:none; border:0; color:var(--color-text-muted); font:inherit; cursor:pointer; }
-  /* desktop: intro and form side by side, compact enough to fit without scrolling */
-  @media (min-width: 900px) {
-    .join-wrap { max-width:980px; display:grid; grid-template-columns:minmax(0,1fr) 420px; column-gap:32px; align-items:center; align-content:center; min-height:100vh; box-sizing:border-box; padding:10px 16px; }
-    .join-brand { grid-column:1; grid-row:1; justify-content:flex-start; margin:0 0 10px; }
-    .join-top { grid-column:2; grid-row:1; margin:0 0 10px; }
-    .join-hero { grid-column:1; grid-row:2; margin:0; }
-    #formCard, #resultCard { grid-column:2; grid-row:2; margin:0; }
-    .join-wrap.picked { grid-template-columns:460px; justify-content:center; }
-    .join-wrap.picked > * { grid-column:1; }
-    .join-wrap.picked .join-top { grid-row:3; justify-content:center; margin-top:10px; }
-    .join-wrap.picked .join-brand { justify-content:center; }
-    .join-hero h2 { font-size:1.55rem; margin-bottom:6px; }
-    .join-hero p { max-width:none; margin-bottom:8px; line-height:1.5; font-size:.9rem; }
-    .join-chips span { padding:4px 10px; font-size:.76rem; }
-    .join-free { margin-top:8px; padding:7px; }
-    .join-stats { margin-top:8px; }
-    .join-stat { padding:6px; }
-    .join-stat b { font-size:1.15rem; }
-    .join-steps { margin-top:8px; gap:6px; }
-    .join-steps li { padding:6px 12px; }
-    #formCard { padding:20px 24px; }
-    #formCard h1 { font-size:1.25rem; }
-    #formCard > p.text-muted { margin-bottom:10px !important; line-height:1.5 !important; font-size:.88rem; }
-    #formCard .field { margin-bottom:10px; }
-    #formCard input[type="text"], #formCard select, .join-gender span { padding-top:8px; padding-bottom:8px; }
-    .join-err { margin-bottom:6px; }
-  }
 </style>
 </head>
 <body>
 <div class="join-wrap">
-  <div class="join-top"><button type="button" id="uiToggle">العربية</button></div>
-  <div class="join-brand"><img src="assets/logo-icon.svg" alt=""> Nativoya</div>
-
-  <div class="join-hero" id="hero">
-    <h2><span data-i18n="heroA">Get paid in dollars</span> <em data-i18n="heroB">to train AI</em></h2>
-    <p data-i18n="heroSub">Real online tasks for freelancers: voice recording, transcription, translation and more. Join your language group and start working.</p>
-    <div class="join-chips"><span data-i18n="chip1">💵 Paid in dollars</span><span data-i18n="chip2">🏠 Work from anywhere</span><span data-i18n="chip3">🌍 Your language, your group</span></div>
-    <div class="join-free" id="free" data-i18n="free" style="display:none">✅ 100% free to join — no fees at all</div>
-    <div class="join-stats" id="stats" style="display:none"><div class="join-stat" id="statMembers" style="display:none"><b id="vMembers"></b><small data-i18n="stat1">Members in our groups</small></div><div class="join-stat" id="statLangs" style="display:none"><b id="vLangs"></b><small data-i18n="stat3">Languages</small></div><div class="join-stat" id="statPaid" style="display:none"><b id="vPaid" dir="ltr"></b><small data-i18n="stat2">Paid to our team</small></div></div>
-    <ol class="join-steps">
-      <li><span class="n">1</span><div><b data-i18n="s1">Sign up</b><small data-i18n="s1d">Enter your first name and choose your language.</small></div></li>
-      <li><span class="n">2</span><div><b data-i18n="s2">Join your language group</b><small data-i18n="s2d">Open your language's WhatsApp group.</small></div></li>
-      <li><span class="n">3</span><div><b data-i18n="s3">Receive tasks</b><small data-i18n="s3d">Tasks are shared in the group, and you get paid for your work.</small></div></li>
-    </ol>
+  <div class="join-head">
+    <div class="join-brand"><img src="assets/logo-icon.svg" alt=""> Nativoya</div>
+    <div class="join-top"><button type="button" id="uiToggle">العربية</button></div>
   </div>
 
   <div class="card join-card" id="formCard">
     <h1 data-i18n="title">Join your language group</h1>
-    <p class="text-muted" style="margin:0 0 22px;line-height:1.7;" data-i18n="sub">Enter your first name, choose your gender and language, and we'll open your WhatsApp group right away.</p>
+    <ol class="join-steps">
+      <li><b>1.</b><span data-i18n="s1">Sign up</span></li>
+      <li><b>2.</b><span data-i18n="s2">Join your language group</span></li>
+      <li><b>3.</b><span data-i18n="s3">Receive tasks</span></li>
+    </ol>
+    <div class="join-free" id="free" data-i18n="free" style="display:none">✅ 100% free to join — no fees at all</div>
+    <div class="join-stats" id="stats" style="display:none"><div class="join-stat" id="statMembers" style="display:none"><b id="vMembers"></b><small data-i18n="stat1">Members in our groups</small></div><div class="join-stat" id="statLangs" style="display:none"><b id="vLangs"></b><small data-i18n="stat3">Languages</small></div><div class="join-stat" id="statPaid" style="display:none"><b id="vPaid" dir="ltr"></b><small data-i18n="stat2">Paid to our team</small></div></div>
     <div class="field"><label for="name" data-i18n="name">First name</label><input type="text" id="name" maxlength="60" autocomplete="given-name" data-i18n-ph="namePh" placeholder="e.g. Ahmed"></div>
     <div class="field"><label data-i18n="gender">Gender</label>
       <div class="join-gender">
@@ -246,12 +208,12 @@
       shown = { name, language: r.language, spots: r.spotsLeft == null ? null : r.spotsLeft };
       $("rLang").textContent = r.language; $("rHi").textContent = t.hi(name); $("rGroup").textContent = r.groupName; $("rGlang").textContent = t.groupOf(r.language);
       $("rLink").href = r.url; renderSpots();
-      $("formCard").style.display = "none"; $("hero").style.display = "none"; $("resultCard").style.display = ""; document.querySelector(".join-wrap").classList.add("picked");
+      $("formCard").style.display = "none"; $("resultCard").style.display = "";
     } catch (e) { errEl.textContent = e.message; }
     finally { goBtn.disabled = false; goBtn.textContent = T[ui].go; }
   });
 
-  $("back").addEventListener("click", () => { shown = null; $("resultCard").style.display = "none"; $("hero").style.display = ""; document.querySelector(".join-wrap").classList.remove("picked"); $("formCard").style.display = ""; });
+  $("back").addEventListener("click", () => { shown = null; $("resultCard").style.display = "none"; $("formCard").style.display = ""; });
   $("uiToggle").addEventListener("click", () => { ui = ui === "en" ? "ar" : "en"; try { localStorage.setItem("join_ui", ui); } catch (_) {} applyUi(); });
   nameEl.addEventListener("keydown", (e) => { if (e.key === "Enter") goBtn.click(); });
   applyUi(); loadLanguages(); loadInfo();
