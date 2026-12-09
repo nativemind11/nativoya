@@ -2,13 +2,18 @@
 <html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
+<script>
+  // show nativoya.click/join in the address bar even when the page is opened as join.html
+  if (/(^|\.)nativoya\.click$/.test(location.hostname) && /\/join\.html$/.test(location.pathname))
+    history.replaceState(null, "", location.pathname.replace(/\.html$/, "") + location.search + location.hash);
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Join your language group — Nativoya</title>
 <meta name="description" content="Get paid in dollars to train AI. Pick your language and join its WhatsApp group.">
-<link rel="canonical" href="https://nativoya.click/join.html">
+<link rel="canonical" href="https://nativoya.click/join">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nativoya">
-<meta property="og:url" content="https://nativoya.click/join.html">
+<meta property="og:url" content="https://nativoya.click/join">
 <meta property="og:title" content="Get paid in dollars to train AI — Nativoya">
 <meta property="og:description" content="Real online tasks for freelancers. Pick your language, join its WhatsApp group and start working.">
 <meta property="og:image" content="https://nativoya.click/assets/og-image.png">
