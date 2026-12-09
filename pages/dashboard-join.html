@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>لينكات الانضمام — Nativoya</title>
+<link rel="icon" type="image/svg+xml" href="../assets/logo-icon.svg">
+<link rel="stylesheet" href="../css/style.css">
+<style>
+  .share-row { display:flex; gap:10px; flex-wrap:wrap; }
+  .share-row input { flex:1 1 260px; direction:ltr; text-align:left; }
+  .jl-item { display:flex; gap:14px; align-items:center; flex-wrap:wrap; padding:14px 0; border-top:1px solid var(--color-border); }
+  .jl-item:first-child { border-top:0; }
+  .jl-main { flex:1 1 260px; min-width:0; }
+  .jl-name { font-weight:800; }
+  .jl-url { direction:ltr; text-align:left; color:var(--color-text-muted); font-size:.8rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .jl-count { color:var(--color-text-muted); font-size:.82rem; }
+  .jl-pill { display:inline-block; font-size:.74rem; font-weight:700; border-radius:999px; padding:3px 10px; margin-inline-end:8px; background:#DDF5E8; color:var(--color-success); }
+  .jl-pill.off { background:#FDEBD0; color:#B9770E; }
+  .jl-actions { display:flex; gap:8px; flex-wrap:wrap; }
+  .jl-actions .btn { padding:6px 14px; font-size:.82rem; }
+  .jl-msg { min-height:1.2em; font-size:.88rem; margin-top:10px; }
+</style>
+</head>
+<body>
+<main class="container section">
+  <div class="dash-layout">
+    <aside class="dash-sidebar">
+      <span class="role-tag">هيد ليدر</span>
+      <a href="dashboard-admin.html">🏠 نظرة عامة</a>
+      <a href="dashboard-join.html" class="active">🔗 لينكات الانضمام</a>
+      <a href="#" onclick="NM.mockLogout(); location.href='login.html'; return false;">🚪 خروج</a>
+    </aside>
+
+    <div>
+      <h1 style="font-size:1.6rem;">لينكات الانضمام لجروبات الواتساب</h1>
+      <p class="text-muted">الناس بتفتح اللينك، تكتب اسمها وتختار لغتها، فيظهرلها كارت واحد بس فيه جروب لغتها. لو فيه أكتر من جروب لنفس اللغة، بيظهر أول واحد شغّال حسب الترتيب؛ فلما جروب يتملي أوقفه وهيظهر اللي بعده.</p>
+
+      <div class="card" style="margin-top:20px;">
+        <h3>اللينك اللي هتبعته على جروبات الفيسبوك وقنوات التليجرام</h3>
+        <div class="share-row">
+          <input type="text" id="shareUrl" readonly>
+          <button class="btn btn-primary" id="copyBtn" type="button">نسخ اللينك</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:20px;">
+        <h3 id="formTitle">إضافة جروب</h3>
+        <div class="grid-2">
+          <div class="field"><label for="fLang">اللغة (اللي هتظهر في قايمة الاختيار — يفضّل بالإنجليزي)</label><input type="text" id="fLang" maxlength="60" placeholder="e.g. English, Arabic, French"></div>
+          <div class="field"><label for="fName">اسم الكارت (العنوان اللي هيظهر للناس على الكارت)</label><input type="text" id="fName" maxlength="100" placeholder="e.g. English Voice Team"></div>
+          <div class="field"><label for="fUrl">لينك جروب الواتساب</label><input type="url" id="fUrl" dir="ltr" placeholder="https://chat.whatsapp.com/..."></div>
+          <div class="field"><label for="fOrder">الترتيب (الأصغر يظهر الأول)</label><input type="number" id="fOrder" min="0" max="9999" value="0"></div>
+        </div>
+        <div class="flex gap-8">
+          <button class="btn btn-primary" id="saveBtn" type="button">إضافة</button>
+          <button class="btn btn-secondary" id="cancelBtn" type="button" style="display:none">إلغاء التعديل</button>
+        </div>
+        <div class="jl-msg" id="msg"></div>
+      </div>
+
+      <div class="card" style="margin-top:20px;" id="list"><p class="text-muted mb-0">جاري التحميل…</p></div>
+    </div>
+  </div>
+</main>
+
+<script src="../js/shared.js"></script>
+<script>
+(function () {
+  const user = NM.currentUser();
+  if (!user) { location.href = "login.html"; return; }
+  if (user.role !== "head_leader") { location.href = "dashboard-member.html"; return; }
+
+  const $ = (id) => document.getElementById(id);
+  let links = [], editingId = null;
+
+  function say(text, ok) { const m = $("msg"); m.textContent = text || ""; m.style.color = ok ? "var(--color-success)" : "var(--color-danger)"; }
+  function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  // public page sits at the site root: https://nativoya.click/join.html
+  $("shareUrl").value = new URL("../join.html", location.href).href;
+  $("copyBtn").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText($("shareUrl").value); } catch (_) { $("shareUrl").select(); document.execCommand("copy"); }
+    $("copyBtn").textContent = "اتنسخ ✓"; setTimeout(() => ($("copyBtn").textContent = "نسخ اللينك"), 1800);
+  });
+
+  function render() {
+    const box = $("list"); box.innerHTML = "";
+    if (!links.length) { box.appendChild(el("p", "text-muted mb-0", "لسه مفيش جروبات. ضيف أول جروب من الفورم اللي فوق.")); return; }
+    links.forEach((l) => {
+      const item = el("div", "jl-item"), main = el("div", "jl-main"), top = el("div");
+      top.appendChild(el("span", "jl-pill" + (l.isActive ? "" : " off"), l.isActive ? "شغّال" : "موقوف"));
+      top.appendChild(el("span", "jl-name", l.language + " — " + l.groupName));
+      main.appendChild(top); main.appendChild(el("div", "jl-url", l.url));
+      main.appendChild(el("div", "jl-count", l.visits + " شخص دخلوا من اللينك ده · ترتيب " + l.sortOrder));
+      const act = el("div", "jl-actions");
+      const tgl = el("button", "btn btn-secondary", l.isActive ? "إيقاف" : "تشغيل"); tgl.onclick = () => patch(l.id, { isActive: !l.isActive });
+      const edt = el("button", "btn btn-secondary", "تعديل"); edt.onclick = () => startEdit(l);
+      const del = el("button", "btn btn-secondary", "حذف"); del.style.color = "var(--color-danger)"; del.onclick = () => remove(l);
+      act.append(tgl, edt, del); item.append(main, act); box.appendChild(item);
+    });
+  }
+
+  async function load() {
+    try { links = await NM.apiFetch("/api/join/links"); render(); }
+    catch (e) { $("list").innerHTML = ""; $("list").appendChild(el("p", "text-muted mb-0", e.message)); }
+  }
+  async function patch(id, body) { try { await NM.apiFetch("/api/join/links/" + id, { method: "PATCH", body: JSON.stringify(body) }); await load(); } catch (e) { say(e.message); } }
+  async function remove(l) {
+    if (!confirm("متأكد إنك عايز تمسح جروب «" + l.groupName + "»؟")) return;
+    try { await NM.apiFetch("/api/join/links/" + l.id, { method: "DELETE" }); await load(); } catch (e) { say(e.message); }
+  }
+  function startEdit(l) {
+    editingId = l.id;
+    $("fLang").value = l.language; $("fName").value = l.groupName; $("fUrl").value = l.url; $("fOrder").value = l.sortOrder;
+    $("formTitle").textContent = "تعديل جروب"; $("saveBtn").textContent = "حفظ التعديل"; $("cancelBtn").style.display = "";
+    say(""); window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+  function resetForm() {
+    editingId = null; ["fLang", "fName", "fUrl"].forEach((i) => ($(i).value = "")); $("fOrder").value = 0;
+    $("formTitle").textContent = "إضافة جروب"; $("saveBtn").textContent = "إضافة"; $("cancelBtn").style.display = "none";
+  }
+  $("cancelBtn").addEventListener("click", () => { resetForm(); say(""); });
+
+  $("saveBtn").addEventListener("click", async () => {
+    say("");
+    const body = { language: $("fLang").value, groupName: $("fName").value, url: $("fUrl").value, sortOrder: Number($("fOrder").value) || 0 };
+    $("saveBtn").disabled = true;
+    try {
+      if (editingId) await NM.apiFetch("/api/join/links/" + editingId, { method: "PATCH", body: JSON.stringify(body) });
+      else await NM.apiFetch("/api/join/links", { method: "POST", body: JSON.stringify(body) });
+      const wasEdit = !!editingId; resetForm(); say(wasEdit ? "اتحفظ التعديل ✓" : "اتضاف الجروب ✓", true); await load();
+    } catch (e) { say(e.message); }
+    finally { $("saveBtn").disabled = false; }
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>
