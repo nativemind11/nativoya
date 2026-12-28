@@ -37,3 +37,19 @@ CREATE TABLE IF NOT EXISTS conv_invites (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 ALTER TABLE conv_invites ENABLE ROW LEVEL SECURITY;
+
+-- random pair codes (safe to run again: existing codes are never changed)
+ALTER TABLE conv_people ADD COLUMN IF NOT EXISTS pair_code TEXT;
+DO $$
+DECLARE pr record; c text;
+BEGIN
+  FOR pr IN SELECT team_id, pair_no FROM conv_people WHERE pair_no IS NOT NULL
+            GROUP BY team_id, pair_no HAVING bool_or(pair_code IS NULL) LOOP
+    SELECT pair_code INTO c FROM conv_people WHERE team_id=pr.team_id AND pair_no=pr.pair_no AND pair_code IS NOT NULL ORDER BY id LIMIT 1;
+    WHILE c IS NULL LOOP
+      SELECT string_agg(substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + floor(random()*31)::int, 1), '') INTO c FROM generate_series(1,4);
+      IF EXISTS (SELECT 1 FROM conv_people WHERE pair_code=c) THEN c := NULL; END IF;
+    END LOOP;
+    UPDATE conv_people SET pair_code=c WHERE team_id=pr.team_id AND pair_no=pr.pair_no;
+  END LOOP;
+END $$;

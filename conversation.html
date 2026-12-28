@@ -73,7 +73,7 @@ const store = (k, v, box = localStorage) => { try { if (v === undefined) return 
 let lang = store("conv_lang") || "en", theme = store("conv_theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 const t = (k) => W[k][lang === "ar" ? 1 : 0];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
-const pid = (p) => (p.pair ? p.pair + "-" + p.seat : "-");
+const pid = (p) => (p.pairCode ? p.pairCode + "-" + p.seat : "-");
 const qs = new URLSearchParams(location.search), team = qs.get("team"), me = qs.get("me");
 const url = (k, v) => location.origin + location.pathname + "?" + k + "=" + v;
 let code = store("conv_code", undefined, sessionStorage) || "", data, current, view = () => {}, changed = false;
@@ -138,7 +138,7 @@ function meDraw() {
 }
 async function meLoad() {
   mine = await call("/me/" + encodeURIComponent(me));
-  const now = JSON.stringify([mine.pair, mine.status, mine.partner?.id]), before = store("conv_me_" + me);
+  const now = JSON.stringify([mine.pairCode, mine.status, mine.partner?.name]), before = store("conv_me_" + me);
   if (before && before !== now) changed = true;
   store("conv_me_" + me, now);
   show(meDraw);
@@ -171,7 +171,7 @@ function draw() {
   const people = data.people.filter((p) => p.teamId === current);
   const size = (n) => people.filter((p) => p.pair === n).length;
   const free = people.filter((p) => !p.pair || size(p.pair) === 1);
-  const pairs = [...new Set(people.filter((p) => p.pair && size(p.pair) === 2).map((p) => p.pair))];
+  const pairs = [...new Set(people.filter((p) => p.pair && size(p.pair) === 2).sort((a, b) => a.num - b.num).map((p) => p.pair))];
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const icon = (attr, key, d, cls = "") => `<button class="ico ${cls}" ${attr} title="${t(key)}" aria-label="${t(key)}">${svg(d)}</button>`;
   const person = (p, pick) => `<div class="person">${pick ? `<input type="checkbox" value="${p.id}" aria-label="${esc(p.name)}">` : ""}<span class="av ${p.gender}" aria-hidden="true">${esc([...String(p.name).trim()][0] || "?").toUpperCase()}</span><div class="info"><div class="nm" dir="auto">${esc(p.name)}</div><div class="meta"><bdi dir="ltr">${pid(p)}</bdi><span>${t(p.gender)}</span>${p.email ? `<bdi class="mail" dir="ltr">${esc(p.email)}</bdi>` : ""}</div></div><div class="tools">${icon(`data-edit="${p.id}"`, "edit", "M4 20h4L19 9l-4-4L4 16v4zM13.500 6.500l4 4")}${icon(`data-link="${p.token}"`, "link", "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1")}${icon(`data-del="${p.id}"`, "del", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", "bad")}</div></div>`;
@@ -180,10 +180,10 @@ function draw() {
   (!team_ ? `<div class="card">${data.admin ? t("noLead") : ""}</div>` : `<div class="card"><h3>${t("team")} <bdi>${esc(team_.leader)}</bdi></h3><p>${t("regLink")}</p><p dir="ltr" style="overflow-wrap:anywhere"><b>${esc(url("team", team_.joinCode))}</b></p><button class="pri" id="copy">${t("copyReg")}</button></div>
   <form class="card" id="add"><h3>${t("addP")}</h3>${fields()}<button class="pri">${t("add")}</button></form>
   <div class="card"><h3>${t("waiting")} (${free.length})</h3><div class="list">${free.map((p) => `<div class="box">${person(p, true)}</div>`).join("")}</div><p></p><button class="pri" id="match">${t("match")}</button></div>
-  <div class="card"><h3>${t("pairs")} (${pairs.length})</h3><input id="q" type="search" placeholder="${lang === "ar" ? "ابحث بالاسم أو الإيميل أو رقم الثنائي" : "Search name, email or pair number"}" aria-label="${lang === "ar" ? "بحث" : "Search"}" value="${esc(q)}" dir="auto"><div class="filters">${["", "new", "recording", "done"].map((k) => `<button data-f="${k}">${k ? t(k) : lang === "ar" ? "الكل" : "All"} <span>${pairs.filter((n) => !k || people.find((p) => p.pair === n).status === k).length}</span></button>`).join("")}</div><div class="rows">${pairs.map((n) => { const two = people.filter((p) => p.pair === n), st = two[0].status; return `<details data-pair="${n}" data-st="${st}" data-q="${esc(two.map((p) => [pid(p), p.name, p.email || ""].join(" ")).join(" ").toLowerCase())}" ${opened.has(n) ? "open" : ""}><summary><b class="num">${n}</b><span class="names">${two.map((p) => `<bdi>${esc(p.name)}</bdi>`).join("")}</span><span class="st s-${st}">${t(st)}</span></summary><div class="pairhead"><select class="s-${st}" data-status="${n}" aria-label="${t("status")}">${["new", "recording", "done"].map((k) => `<option value="${k}" ${st === k ? "selected" : ""}>${t(k)}</option>`).join("")}</select><button class="quiet" data-unpair="${n}">${t("unpair")}</button></div>${two.map((p) => person(p)).join("")}</details>`; }).join("")}</div><button id="more" class="wide">${lang === "ar" ? "اعرض المزيد" : "Show more"}</button></div></div>`);
+  <div class="card"><h3>${t("pairs")} (${pairs.length})</h3><input id="q" type="search" placeholder="${lang === "ar" ? "ابحث بالاسم أو الإيميل أو رقم الثنائي" : "Search name, email or pair number"}" aria-label="${lang === "ar" ? "بحث" : "Search"}" value="${esc(q)}" dir="auto"><div class="filters">${["", "new", "recording", "done"].map((k) => `<button data-f="${k}">${k ? t(k) : lang === "ar" ? "الكل" : "All"} <span>${pairs.filter((n) => !k || people.find((p) => p.pair === n).status === k).length}</span></button>`).join("")}</div><div class="rows">${pairs.map((n) => { const two = people.filter((p) => p.pair === n), st = two[0].status; return `<details data-pair="${n}" data-st="${st}" data-q="${esc(two.map((p) => [p.num, pid(p), p.name, p.email || ""].join(" ")).join(" ").toLowerCase())}" ${opened.has(n) ? "open" : ""}><summary><b class="num">${two[0].num}</b><span class="names">${two.map((p) => `<bdi>${esc(p.name)}</bdi>`).join("")}</span><span class="st s-${st}">${t(st)}</span></summary><div class="pairhead"><select class="s-${st}" data-status="${n}" aria-label="${t("status")}">${["new", "recording", "done"].map((k) => `<option value="${k}" ${st === k ? "selected" : ""}>${t(k)}</option>`).join("")}</select><button class="quiet" data-unpair="${n}">${t("unpair")}</button></div>${two.map((p) => person(p)).join("")}</details>`; }).join("")}</div><button id="more" class="wide">${lang === "ar" ? "اعرض المزيد" : "Show more"}</button></div></div>`);
 
   on("#copy", "click", (b) => copy(b, url("team", team_.joinCode)));
-  const byId = (id) => data.people.find((p) => p.id === +id);
+  const byId = (id) => data.people.find((p) => p.id === id);
   on("#refresh", "click", () => run(load));
   on("#out", "click", () => { code = ""; store("conv_code", "", sessionStorage); show(loginDraw); });
   on("#xls", "click", () => run(async () => {
@@ -199,7 +199,7 @@ function draw() {
   on("#add", "submit", (f) => act("/people", "POST", form(f)));
   on("[data-edit]", "click", (b) => editPerson(byId(b.dataset.edit)));
   on("[data-del]", "click", (b) => confirm(t("sure")) && act("/people/" + b.dataset.del, "DELETE"));
-  on("#match", "click", () => act("/pair", "POST", { ids: [...all("#app input[type=checkbox]:checked")].map((c) => +c.value) }));
+  on("#match", "click", () => act("/pair", "POST", { ids: [...all("#app input[type=checkbox]:checked")].map((c) => c.value) }));
   on("[data-unpair]", "click", (b) => act("/unpair", "POST", { pair: +b.dataset.unpair }));
   on("[data-status]", "change", (s) => act("/status", "POST", { pair: +s.dataset.status, status: s.value }));
   const apply = () => {
