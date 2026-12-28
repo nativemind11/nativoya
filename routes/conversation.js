@@ -54,7 +54,10 @@ router.get("/join/:code", wrap(async (req) => ({ leader: (await teamByJoin(req.p
 router.post("/register", wrap(async (req) => {
   if (signup(ipOf(req))) throw fail(429, "Too many tries, wait a minute|محاولات كتير، استنى دقيقة");
   const b = req.body || {}, p = person(b), team = await teamByJoin(b.team);
+  const invite = String(b.invite || "").trim().toUpperCase();
   return inTeam(team.id, async (db) => {
+    const free = await db.query("SELECT 1 FROM conv_invites WHERE code=$1 AND team_id=$2 AND person_id IS NULL", [invite, team.id]);
+    if (!free.rowCount) throw fail(400, "This code is wrong or already used. Ask your leader|الكود غلط أو اتستخدم قبل كده. اطلب كود من الليدر");
     let pair = null;
     if (b.mode === "first") pair = await nextPair(db, team.id);
     else if (b.mode === "partner") {
@@ -64,6 +67,7 @@ router.post("/register", wrap(async (req) => {
       if (n !== 1) throw fail(400, n ? "This pair is already full|الثنائي ده مكتمل" : "No pair has this number|مفيش ثنائي بالرقم ده");
     } else if (b.mode !== "single") throw fail(400, "Choose your partner option|اختار حالتك مع الشريك");
     const { id, token } = (await insert(db, team.id, p, pair)).rows[0];
+    await db.query("UPDATE conv_invites SET person_id=$1 WHERE code=$2", [id, invite]);
     return { id, token, pair };
   });
 }));
@@ -107,7 +111,10 @@ router.get("/data", wrap(async (req) => {
   const people = (await pool.query(
     `SELECT p.id, p.team_id AS "teamId", p.name, p.gender, p.email, p.pair_no AS pair, p.status, p.token
      FROM conv_people p JOIN conv_teams t ON t.id=p.team_id ${where[0]} ORDER BY p.team_id, p.pair_no NULLS LAST, p.id`, where[1])).rows;
-  return { admin: req.who.admin, teams, people };
+  const invites = (await pool.query(
+    `SELECT i.code, i.team_id AS "teamId" FROM conv_invites i JOIN conv_teams t ON t.id=i.team_id
+     ${where[0] ? where[0] + " AND" : "WHERE"} i.person_id IS NULL ORDER BY i.created_at, i.code`, where[1])).rows;
+  return { admin: req.who.admin, teams, people, invites };
 }));
 router.post("/teams", wrap(async (req) => {
   adminOnly(req);
@@ -149,6 +156,18 @@ router.delete("/people/:id", wrap(async (req) => {
   await pool.query("DELETE FROM conv_people WHERE id=$1 AND ($2::int IS NULL OR team_id=$2)", [Number(req.params.id) || 0, req.who.admin ? null : req.who.team]);
   return { ok: true };
 }));
+// Admin and leader: generate or cancel one-time registration codes.
+router.post("/invites", wrap(async (req) => {
+  const team = teamOf(req), n = Number(req.body.count);
+  if (!Number.isInteger(n) || n < 1 || n > 50) throw fail(400, "Choose 1 to 50|اختار من 1 لـ50");
+  for (let i = 0; i < n; i++) await pool.query("INSERT INTO conv_invites (code, team_id) VALUES ($1,$2)", [newCode(), team]);
+  return { ok: true };
+}));
+router.delete("/invites/:code", wrap(async (req) => {
+  await pool.query("DELETE FROM conv_invites WHERE code=$1 AND person_id IS NULL AND ($2::int IS NULL OR team_id=$2)", [req.params.code, req.who.admin ? null : req.who.team]);
+  return { ok: true };
+}));
+
 // Admin and leader: edit a person (a leader only inside their own team).
 router.patch("/people/:id", wrap(async (req) => {
   const p = person(req.body);
