@@ -39,6 +39,13 @@ tbody:nth-of-type(even){background:var(--bg)}tbody{border-bottom:3px solid var(-
 .big{font-size:2rem;font-weight:800}.mute{color:var(--mute)}
 #msg{position:sticky;top:8px;z-index:5;background:var(--card);color:var(--a);font-weight:600;border-radius:12px}#msg:not(:empty){padding:10px 14px;border:1.5px solid var(--a)}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;width:min(440px,94vw)}
+.list{display:grid;gap:12px}.box{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.pairhead{display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}.pairhead b{margin-inline-end:auto;font-size:1.1rem}.pairhead select{width:auto;margin:0;padding:8px 10px;border-width:2px;background:var(--card)}
+.person{display:flex;gap:12px;align-items:center;padding:12px 14px}.person+.person{border-top:1px solid var(--line)}.person input{width:22px;height:22px;margin:0;flex:none}
+.info{flex:1;min-width:0}.mail{color:var(--mute);font-size:.9rem;overflow-wrap:anywhere;text-align:start}[dir=rtl] .mail{text-align:right}
+.chip{font-size:.8rem;font-weight:600;padding:1px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}.chip.male{color:var(--b)}.chip.female{color:var(--a)}
+.tools{display:flex;gap:6px}
+@media (max-width:700px){main{padding:10px}.card{padding:14px}.person{flex-wrap:wrap}.tools{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr)}.tools button{padding:10px 4px;min-height:44px}}
 </style>
 </head>
 <body>
@@ -154,15 +161,13 @@ function draw() {
   const size = (n) => people.filter((p) => p.pair === n).length;
   const free = people.filter((p) => !p.pair || size(p.pair) === 1);
   const pairs = [...new Set(people.filter((p) => p.pair && size(p.pair) === 2).map((p) => p.pair))];
-  const head = (first) => `<thead><tr><th>${first}</th>${["code", "name", "gender"].map((k) => `<th>${t(k)}</th>`).join("")}<th>${lang === "ar" ? "الإيميل" : "Email"}</th>`;
-  const who = (p) => `<td dir="ltr"><b>${pid(p)}</b></td><td dir="auto">${esc(p.name)}</td><td style="color:var(${p.gender === "male" ? "--b" : "--a"})">${t(p.gender)}</td><td dir="ltr">${esc(p.email || "-")}</td>`;
-  const tools = (p) => `<td><button data-edit="${p.id}">${t("edit")}</button> <button data-link="${p.token}">${t("link")}</button> <button class="bad" data-del="${p.id}">${t("del")}</button></td>`;
+  const person = (p, pick) => `<div class="person">${pick ? `<input type="checkbox" value="${p.id}" aria-label="${esc(p.name)}">` : ""}<div class="info"><div class="row"><bdi class="chip" dir="ltr">${pid(p)}</bdi><b dir="auto">${esc(p.name)}</b><span class="chip ${p.gender}">${t(p.gender)}</span></div>${p.email ? `<div class="mail" dir="ltr">${esc(p.email)}</div>` : ""}</div><div class="tools"><button data-edit="${p.id}">${t("edit")}</button><button data-link="${p.token}">${t("link")}</button><button class="bad" data-del="${p.id}">${t("del")}</button></div></div>`;
   $("#app").innerHTML = `<div class="row card"><button id="refresh">${t("refresh")}</button><button class="pri" id="xls">${t("xls")}</button><button id="out">${t("out")}</button></div>` +
   (data.admin ? `<div class="card"><h3>${t("leaders")}</h3><form class="row" id="lead"><input name="name" placeholder="${t("leader")}" aria-label="${t("leader")}" required style="max-width:280px"><button class="pri">${t("addLeader")}</button></form><div class="scroll"><table><tr><th>${t("leader")}</th><th>${t("leaderCode")}</th><th>${t("count")}</th><th></th></tr>${data.teams.map((x) => `<tr><td>${esc(x.leader)}</td><td dir="ltr">${x.leaderCode}</td><td>${data.people.filter((p) => p.teamId === x.id).length}</td><td><button class="pri" data-open="${x.id}">${t("open")}</button> <button data-ren="${x.id}">${t("rename")}</button> <button data-new="${x.id}">${t("newCode")}</button> <button class="bad" data-rm="${x.id}">${t("del")}</button></td></tr>`).join("")}</table></div></div>` : "") +
   (!team_ ? `<div class="card">${data.admin ? t("noLead") : ""}</div>` : `<div class="card"><h3>${t("team")} <bdi>${esc(team_.leader)}</bdi></h3><p>${t("regLink")}</p><p dir="ltr" style="overflow-wrap:anywhere"><b>${esc(url("team", team_.joinCode))}</b></p><button class="pri" id="copy">${t("copyReg")}</button></div>
   <form class="card" id="add"><h3>${t("addP")}</h3>${fields()}<button class="pri">${t("add")}</button></form>
-  <div class="card"><h3>${t("waiting")} (${free.length})</h3><div class="scroll"><table>${head("✓")}<th></th></tr></thead>${free.map((p) => `<tr><td><input type="checkbox" value="${p.id}" aria-label="${esc(p.name)}"></td>${who(p)}${tools(p)}</tr>`).join("")}</table></div><p></p><button class="pri" id="match">${t("match")}</button></div>
-  <div class="card"><h3>${t("pairs")} (${pairs.length})</h3><div class="scroll"><table>${head(t("pair"))}<th>${t("status")}</th><th></th></tr></thead>${pairs.map((n) => `<tbody>${people.filter((p) => p.pair === n).map((p, i) => `<tr>${i ? "" : `<td rowspan="2" class="big">${n}</td>`}${who(p)}${i ? "" : `<td rowspan="2"><select class="s-${p.status}" data-status="${n}" aria-label="${t("status")}">${["new", "recording", "done"].map((k) => `<option value="${k}" ${p.status === k ? "selected" : ""}>${t(k)}</option>`).join("")}</select><p></p><button data-unpair="${n}">${t("unpair")}</button></td>`}${tools(p)}</tr>`).join("")}</tbody>`).join("")}</table></div></div>`);
+  <div class="card"><h3>${t("waiting")} (${free.length})</h3><div class="list">${free.map((p) => `<div class="box">${person(p, true)}</div>`).join("")}</div><p></p><button class="pri" id="match">${t("match")}</button></div>
+  <div class="card"><h3>${t("pairs")} (${pairs.length})</h3><div class="list">${pairs.map((n) => { const two = people.filter((p) => p.pair === n), st = two[0].status; return `<section class="box"><div class="pairhead"><b>${t("pair")} ${n}</b><select class="s-${st}" data-status="${n}" aria-label="${t("status")}">${["new", "recording", "done"].map((k) => `<option value="${k}" ${st === k ? "selected" : ""}>${t(k)}</option>`).join("")}</select><button data-unpair="${n}">${t("unpair")}</button></div>${two.map((p) => person(p)).join("")}</section>`; }).join("")}</div></div></div>`);
 
   on("#copy", "click", (b) => copy(b, url("team", team_.joinCode)));
   const byId = (id) => data.people.find((p) => p.id === +id);
