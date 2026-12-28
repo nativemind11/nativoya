@@ -39,13 +39,22 @@ tbody:nth-of-type(even){background:var(--bg)}tbody{border-bottom:3px solid var(-
 .big{font-size:2rem;font-weight:800}.mute{color:var(--mute)}
 #msg{position:sticky;top:8px;z-index:5;background:var(--card);color:var(--a);font-weight:600;border-radius:12px}#msg:not(:empty){padding:10px 14px;border:1.5px solid var(--a)}
 dialog{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:20px;width:min(440px,94vw)}
-.list{display:grid;gap:12px}.box{border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.pairhead{display:flex;gap:10px;align-items:center;padding:10px 14px;background:var(--bg);border-bottom:1px solid var(--line)}.pairhead b{margin-inline-end:auto;font-size:1.1rem}.pairhead select{width:auto;margin:0;padding:8px 10px;border-width:2px;background:var(--card)}
-.person{display:flex;gap:12px;align-items:center;padding:12px 14px}.person+.person{border-top:1px solid var(--line)}.person input{width:22px;height:22px;margin:0;flex:none}
-.info{flex:1;min-width:0}.mail{color:var(--mute);font-size:.9rem;overflow-wrap:anywhere;text-align:start}[dir=rtl] .mail{text-align:right}
-.chip{font-size:.8rem;font-weight:600;padding:1px 9px;border-radius:99px;background:var(--bg);border:1px solid var(--line)}.chip.male{color:var(--b)}.chip.female{color:var(--a)}
-.tools{display:flex;gap:6px}
-@media (max-width:700px){main{padding:10px}.card{padding:14px}.person{flex-wrap:wrap}.tools{flex-basis:100%;display:grid;grid-template-columns:repeat(3,1fr)}.tools button{padding:10px 4px;min-height:44px}}
+.list{display:grid;gap:14px}.box{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.pairhead{display:flex;gap:12px;align-items:center;padding:8px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--bg) 60%,var(--card))}.pairhead b{margin-inline-end:auto;font-weight:600}
+.pairhead select{width:auto;margin:0;padding:4px 10px;border-width:1px;border-radius:8px;font-size:.85rem;font-weight:600;background:var(--card)}
+.quiet{border:0;background:none;color:var(--mute);padding:6px;font-size:.85rem}.quiet:hover{color:var(--a)}
+.person{display:flex;gap:12px;align-items:center;padding:12px 16px}.person+.person{border-top:1px solid var(--line)}.person input{width:18px;height:18px;margin:0;flex:none;accent-color:var(--main)}
+.av{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;font-weight:600;background:color-mix(in srgb,var(--b) 16%,transparent);color:var(--b)}.av.female{background:color-mix(in srgb,var(--a) 16%,transparent);color:var(--a)}
+.info{flex:1;min-width:0}.nm{font-weight:600;text-align:start;overflow-wrap:anywhere}.meta{display:flex;flex-wrap:wrap;column-gap:14px;color:var(--mute);font-size:.85rem}.mail{overflow-wrap:anywhere}
+.tools{display:flex;gap:2px;flex:none}.ico{width:38px;height:38px;padding:0;display:grid;place-items:center;border-color:transparent;background:none;color:var(--mute)}.ico:hover{background:var(--bg);color:var(--main)}.ico.bad:hover{color:var(--a)}.ico.ok{color:#22a860;border-color:#22a860}
+.ico svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media (max-width:700px){main{padding:10px}.card{padding:14px}.person{flex-wrap:wrap;padding:12px}.pairhead{padding:8px 12px}.tools{flex-basis:100%;justify-content:flex-end;margin-top:-4px}.ico{width:44px;height:44px}}
+[hidden]{display:none!important}.filters{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}.filters button{font-size:.85rem;padding:6px 12px}.filters button span{opacity:.7}.filters [aria-pressed=true]{background:var(--main);border-color:var(--main);color:#fff}
+.rows{border:1px solid var(--line);border-radius:12px;overflow:hidden}.rows details+details{border-top:1px solid var(--line)}
+summary{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointer;list-style:none;min-height:48px}summary::-webkit-details-marker{display:none}summary:hover,details[open] summary{background:var(--bg)}
+.num{min-width:34px;color:var(--mute)}.names{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;column-gap:16px;font-weight:600}.names bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st{flex:none;width:96px;text-align:center;font-size:.8rem;font-weight:600;border:1px solid;border-radius:8px;padding:2px 8px}details .pairhead{justify-content:space-between;background:none;border-top:1px solid var(--line)}#more{margin-top:10px}.st.s-new{border-color:#e0a100}.st.s-recording{border-color:#4c8dff}.st.s-done{border-color:#22a860}
+@media (max-width:700px){summary{padding:10px;gap:8px}.names{grid-template-columns:1fr}.num{min-width:26px}}
 </style>
 </head>
 <body>
@@ -97,7 +106,7 @@ async function call(path, method = "GET", body, blob) {
 const run = async (fn) => { $("#msg").textContent = ""; try { await fn(); } catch (e) { say(e.message === "Failed to fetch" ? t("offline") : e.message); } };
 const show = (fn) => { view = fn; fn(); };
 const on = (sel, ev, fn) => all(sel).forEach((el) => el.addEventListener(ev, (e) => { e.preventDefault(); fn(el); }));
-const copy = (b, text) => navigator.clipboard.writeText(text).then(() => (b.textContent = t("copied")));
+const copy = (b, text) => navigator.clipboard.writeText(text).then(() => { if (!b.classList.contains("ico")) return (b.textContent = t("copied")); b.classList.add("ok"); b.title = t("copied"); setTimeout(() => { b.classList.remove("ok"); b.title = t("link"); }, 1500); });
 const partnerBox = (joinCode, ref) => { const l = url("team", joinCode) + "&with=" + ref; return `<p>${t("sendHint")}</p><a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(l)}">${t("send")}</a> <button data-share="${esc(l)}">${t("copy")}</button>`; };
 const bindShare = () => on("[data-share]", "click", (b) => copy(b, b.dataset.share));
 const radios = (name, keys, val) => `<div class="seg">${keys.map((k) => `<label><input type="radio" name="${name}" value="${k}" required ${val === k ? "checked" : ""}><span>${t(k)}</span></label>`).join("")}</div>`;
@@ -155,19 +164,23 @@ function editPerson(p) {
   d.showModal();
 }
 
+let q = "", filter = "", limit = 25;
+const opened = new Set();
 function draw() {
   const team_ = data.teams.find((x) => x.id === current);
   const people = data.people.filter((p) => p.teamId === current);
   const size = (n) => people.filter((p) => p.pair === n).length;
   const free = people.filter((p) => !p.pair || size(p.pair) === 1);
   const pairs = [...new Set(people.filter((p) => p.pair && size(p.pair) === 2).map((p) => p.pair))];
-  const person = (p, pick) => `<div class="person">${pick ? `<input type="checkbox" value="${p.id}" aria-label="${esc(p.name)}">` : ""}<div class="info"><div class="row"><bdi class="chip" dir="ltr">${pid(p)}</bdi><b dir="auto">${esc(p.name)}</b><span class="chip ${p.gender}">${t(p.gender)}</span></div>${p.email ? `<div class="mail" dir="ltr">${esc(p.email)}</div>` : ""}</div><div class="tools"><button data-edit="${p.id}">${t("edit")}</button><button data-link="${p.token}">${t("link")}</button><button class="bad" data-del="${p.id}">${t("del")}</button></div></div>`;
+  const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+  const icon = (attr, key, d, cls = "") => `<button class="ico ${cls}" ${attr} title="${t(key)}" aria-label="${t(key)}">${svg(d)}</button>`;
+  const person = (p, pick) => `<div class="person">${pick ? `<input type="checkbox" value="${p.id}" aria-label="${esc(p.name)}">` : ""}<span class="av ${p.gender}" aria-hidden="true">${esc([...String(p.name).trim()][0] || "?").toUpperCase()}</span><div class="info"><div class="nm" dir="auto">${esc(p.name)}</div><div class="meta"><bdi dir="ltr">${pid(p)}</bdi><span>${t(p.gender)}</span>${p.email ? `<bdi class="mail" dir="ltr">${esc(p.email)}</bdi>` : ""}</div></div><div class="tools">${icon(`data-edit="${p.id}"`, "edit", "M4 20h4L19 9l-4-4L4 16v4zM13.500 6.500l4 4")}${icon(`data-link="${p.token}"`, "link", "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1")}${icon(`data-del="${p.id}"`, "del", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", "bad")}</div></div>`;
   $("#app").innerHTML = `<div class="row card"><button id="refresh">${t("refresh")}</button><button class="pri" id="xls">${t("xls")}</button><button id="out">${t("out")}</button></div>` +
   (data.admin ? `<div class="card"><h3>${t("leaders")}</h3><form class="row" id="lead"><input name="name" placeholder="${t("leader")}" aria-label="${t("leader")}" required style="max-width:280px"><button class="pri">${t("addLeader")}</button></form><div class="scroll"><table><tr><th>${t("leader")}</th><th>${t("leaderCode")}</th><th>${t("count")}</th><th></th></tr>${data.teams.map((x) => `<tr><td>${esc(x.leader)}</td><td dir="ltr">${x.leaderCode}</td><td>${data.people.filter((p) => p.teamId === x.id).length}</td><td><button class="pri" data-open="${x.id}">${t("open")}</button> <button data-ren="${x.id}">${t("rename")}</button> <button data-new="${x.id}">${t("newCode")}</button> <button class="bad" data-rm="${x.id}">${t("del")}</button></td></tr>`).join("")}</table></div></div>` : "") +
   (!team_ ? `<div class="card">${data.admin ? t("noLead") : ""}</div>` : `<div class="card"><h3>${t("team")} <bdi>${esc(team_.leader)}</bdi></h3><p>${t("regLink")}</p><p dir="ltr" style="overflow-wrap:anywhere"><b>${esc(url("team", team_.joinCode))}</b></p><button class="pri" id="copy">${t("copyReg")}</button></div>
   <form class="card" id="add"><h3>${t("addP")}</h3>${fields()}<button class="pri">${t("add")}</button></form>
   <div class="card"><h3>${t("waiting")} (${free.length})</h3><div class="list">${free.map((p) => `<div class="box">${person(p, true)}</div>`).join("")}</div><p></p><button class="pri" id="match">${t("match")}</button></div>
-  <div class="card"><h3>${t("pairs")} (${pairs.length})</h3><div class="list">${pairs.map((n) => { const two = people.filter((p) => p.pair === n), st = two[0].status; return `<section class="box"><div class="pairhead"><b>${t("pair")} ${n}</b><select class="s-${st}" data-status="${n}" aria-label="${t("status")}">${["new", "recording", "done"].map((k) => `<option value="${k}" ${st === k ? "selected" : ""}>${t(k)}</option>`).join("")}</select><button data-unpair="${n}">${t("unpair")}</button></div>${two.map((p) => person(p)).join("")}</section>`; }).join("")}</div></div></div>`);
+  <div class="card"><h3>${t("pairs")} (${pairs.length})</h3><input id="q" type="search" placeholder="${lang === "ar" ? "ابحث بالاسم أو الإيميل أو رقم الثنائي" : "Search name, email or pair number"}" aria-label="${lang === "ar" ? "بحث" : "Search"}" value="${esc(q)}" dir="auto"><div class="filters">${["", "new", "recording", "done"].map((k) => `<button data-f="${k}">${k ? t(k) : lang === "ar" ? "الكل" : "All"} <span>${pairs.filter((n) => !k || people.find((p) => p.pair === n).status === k).length}</span></button>`).join("")}</div><div class="rows">${pairs.map((n) => { const two = people.filter((p) => p.pair === n), st = two[0].status; return `<details data-pair="${n}" data-st="${st}" data-q="${esc(two.map((p) => [pid(p), p.name, p.email || ""].join(" ")).join(" ").toLowerCase())}" ${opened.has(n) ? "open" : ""}><summary><b class="num">${n}</b><span class="names">${two.map((p) => `<bdi>${esc(p.name)}</bdi>`).join("")}</span><span class="st s-${st}">${t(st)}</span></summary><div class="pairhead"><select class="s-${st}" data-status="${n}" aria-label="${t("status")}">${["new", "recording", "done"].map((k) => `<option value="${k}" ${st === k ? "selected" : ""}>${t(k)}</option>`).join("")}</select><button class="quiet" data-unpair="${n}">${t("unpair")}</button></div>${two.map((p) => person(p)).join("")}</details>`; }).join("")}</div><button id="more" class="wide">${lang === "ar" ? "اعرض المزيد" : "Show more"}</button></div></div>`);
 
   on("#copy", "click", (b) => copy(b, url("team", team_.joinCode)));
   const byId = (id) => data.people.find((p) => p.id === +id);
@@ -189,6 +202,17 @@ function draw() {
   on("#match", "click", () => act("/pair", "POST", { ids: [...all("#app input[type=checkbox]:checked")].map((c) => +c.value) }));
   on("[data-unpair]", "click", (b) => act("/unpair", "POST", { pair: +b.dataset.unpair }));
   on("[data-status]", "change", (s) => act("/status", "POST", { pair: +s.dataset.status, status: s.value }));
+  const apply = () => {
+    let n = 0;
+    all(".rows details").forEach((d) => { const hit = (!filter || d.dataset.st === filter) && d.dataset.q.includes(q.trim().toLowerCase()); d.hidden = !hit || ++n > limit; });
+    all("[data-f]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.f === filter));
+    if ($("#more")) $("#more").hidden = n <= limit;
+  };
+  on("#q", "input", (i) => { q = i.value; limit = 25; apply(); });
+  on("[data-f]", "click", (b) => { filter = b.dataset.f; limit = 25; apply(); });
+  on("#more", "click", () => { limit += 25; apply(); });
+  all(".rows details").forEach((d) => d.addEventListener("toggle", () => opened[d.open ? "add" : "delete"](+d.dataset.pair)));
+  apply();
   on("[data-link]", "click", (b) => copy(b, url("me", b.dataset.link)));
 }
 
