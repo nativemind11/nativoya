@@ -45,7 +45,8 @@ async function syncCodes(db, team) {
     let code = codes.get(r.pair_no);
     while (!code) {
       const c = shortCode(4);
-      if (!(await db.query("SELECT 1 FROM conv_people WHERE pair_code=$1", [c])).rowCount) codes.set(r.pair_no, (code = c));
+      // conv_codes keeps every code ever given (primary key): a code is never issued twice, even after a delete.
+      if ((await db.query("INSERT INTO conv_codes (code) VALUES ($1) ON CONFLICT DO NOTHING", [c])).rowCount) codes.set(r.pair_no, (code = c));
     }
     if (r.pair_code !== code) await db.query("UPDATE conv_people SET pair_code=$1 WHERE id=$2", [code, r.id]);
   }
@@ -60,15 +61,18 @@ const SEAT = `(CASE WHEN EXISTS (SELECT 1 FROM conv_people x WHERE x.team_id=p.t
 
 function person(body) {
   const name = cleanText(body.name, 60);
-  const email = String(body.email || "").trim().toLowerCase() || null; // optional
+  const email = String(body.email || "").trim().toLowerCase()
+  const extId = cleanText(body.extId, 60);
   if (!/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(name)) throw fail(400, "Write the name in English|اكتب الاسم بالإنجليزي");
   if (!["male", "female"].includes(body.gender)) throw fail(400, "Choose a gender|اختار النوع");
-  if (email && (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw fail(400, "Email is not valid|الإيميل مش صحيح");
-  return { name, email, gender: body.gender };
+  if (!email) throw fail(400, "Enter your email|اكتب الإيميل");
+  if ((email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw fail(400, "Email is not valid|الإيميل مش صحيح");
+  if (!extId) throw fail(400, "Enter the ID (not ID user)|اكتب الـ ID (ليس ID user)");
+  return { name, email, gender: body.gender, extId };
 }
 const insert = (db, team, p, pair) => db.query(
-  "INSERT INTO conv_people (team_id,name,gender,email,pair_no) VALUES ($1,$2,$3,$4,$5) RETURNING id, token",
-  [team, p.name, p.gender, p.email, pair]);
+  "INSERT INTO conv_people (team_id,name,gender,email,pair_no,ext_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, token",
+  [team, p.name, p.gender, p.email, pair, p.extId]);
 
 async function teamByJoin(code) {
   const r = await pool.query("SELECT id, leader_name, join_code FROM conv_teams WHERE join_code=$1", [String(code || "").toUpperCase()]);
@@ -135,7 +139,7 @@ router.get("/data", wrap(async (req) => {
     `SELECT t.id, t.leader_name AS leader, t.join_code AS "joinCode"${req.who.admin ? ', t.leader_code AS "leaderCode"' : ""}
      FROM conv_teams t ${where[0]} ORDER BY t.id`, where[1])).rows;
   const people = (await pool.query(
-    `SELECT p.token AS id, p.team_id AS "teamId", p.name, p.gender, p.email, p.pair_no AS pair, p.pair_code AS "pairCode", p.status, p.token, ${SEAT}
+    `SELECT p.token AS id, p.team_id AS "teamId", p.name, p.gender, p.email, p.ext_id AS "extId", p.pair_no AS pair, p.pair_code AS "pairCode", p.status, p.token, ${SEAT}
      FROM conv_people p JOIN conv_teams t ON t.id=p.team_id ${where[0]} ORDER BY p.team_id, p.pair_no NULLS LAST, p.id`, where[1])).rows;
   const nums = await pairNumbers(req.who.admin ? null : req.who.team);
   const hide = (teamId) => (req.who.admin ? teamId : 0);
@@ -201,8 +205,8 @@ router.delete("/people/:id", wrap(async (req) => {
 // Admin and leader: edit a person (a leader only inside their own team).
 router.patch("/people/:id", wrap(async (req) => {
   const p = person(req.body);
-  await pool.query("UPDATE conv_people SET name=$1, gender=$2, email=$3 WHERE token=$4 AND ($5::int IS NULL OR team_id=$5)",
-    [p.name, p.gender, p.email, req.params.id, req.who.admin ? null : req.who.team]);
+  await pool.query("UPDATE conv_people SET name=$1, gender=$2, email=$3, ext_id=$6 WHERE token=$4 AND ($5::int IS NULL OR team_id=$5)",
+    [p.name, p.gender, p.email, req.params.id, req.who.admin ? null : req.who.team, p.extId]);
   return { ok: true };
 }));
 // Admin: rename a leader, or replace a leaked leader code.
@@ -228,20 +232,20 @@ router.get("/export", async (req, res) => {
     const S = { new: [L("Not started", "لسه"), "FFFFE8B0"], recording: [L("Recording", "بيسجلوا"), "FFBFD7FF"], done: [L("Done", "خلصوا"), "FFBDEBCB"] };
     const nums = await pairNumbers(only);
     for (const [i, t] of teams.entries()) {
-      const rows = (await pool.query(`SELECT p.name, p.gender, p.email, p.pair_no, p.pair_code, p.status, ${SEAT}, COUNT(*) OVER (PARTITION BY p.pair_no)::int AS size FROM conv_people p WHERE p.team_id=$1 ORDER BY p.pair_no, p.id`, [t.id])).rows;
+      const rows = (await pool.query(`SELECT p.name, p.gender, p.email, p.ext_id, p.pair_no, p.pair_code, p.status, ${SEAT}, COUNT(*) OVER (PARTITION BY p.pair_no)::int AS size FROM conv_people p WHERE p.team_id=$1 ORDER BY p.pair_no, p.id`, [t.id])).rows;
       const numOf = (p) => nums.get(t.id + ":" + p.pair_no);
       rows.sort((a, b) => (numOf(a) || 1e9) - (numOf(b) || 1e9)); // full pairs in order, then people still waiting
       const ws = wb.addWorksheet(`${i + 1} ${t.leader_name}`.replace(/[\\/*?:[\]]/g, " ").slice(0, 31), { views: [{ state: "frozen", ySplit: 2, rightToLeft: ar }] });
-      ws.columns = [12, 12, 30, 12, 34, 18].map((width) => ({ width }));
+      ws.columns = [12, 12, 30, 24, 12, 34, 18].map((width) => ({ width }));
       ws.addRow([L(`Team ${t.leader_name}: ${rows.length} people`, `فريق ${t.leader_name}: ${rows.length} شخص`)]);
-      ws.mergeCells("A1:F1");
-      ws.addRow([L("Pair", "الثنائي"), L("Code", "الكود"), L("Name", "الاسم"), L("Gender", "النوع"), L("Email", "الإيميل"), L("Status", "الحالة")]);
+      ws.mergeCells("A1:G1");
+      ws.addRow([L("Pair", "الثنائي"), L("Code", "الكود"), L("Name", "الاسم"), L("ID (not ID user)", "ID (ليس ID user)"), L("Gender", "النوع"), L("Email", "الإيميل"), L("Status", "الحالة")]);
       let band = 0, last;
       for (const p of rows) {
         if (p.pair_no !== last) band++;
         last = p.pair_no;
-        const row = ws.addRow([numOf(p) || "-", p.pair_code ? `${p.pair_code}-${p.seat}` : "-", p.name, G[p.gender], p.email || "-", p.size === 2 ? S[p.status][0] : L("No partner", "من غير شريك")]);
-        row.eachCell((c, n) => { c.fill = fill(n === 6 ? (p.size === 2 ? S[p.status][1] : "FFFFD0C7") : band % 2 ? "FFFFFFFF" : "FFEEF0FB"); });
+        const row = ws.addRow([numOf(p) || "-", p.pair_code ? `${p.pair_code}-${p.seat}` : "-", p.name, p.ext_id || "-", G[p.gender], p.email || "-", p.size === 2 ? S[p.status][0] : L("No partner", "من غير شريك")]);
+        row.eachCell((c, n) => { c.fill = fill(n === 7 ? (p.size === 2 ? S[p.status][1] : "FFFFD0C7") : band % 2 ? "FFFFFFFF" : "FFEEF0FB"); });
       }
       ws.eachRow((row, n) => {
         row.height = n < 3 ? 28 : 22;
