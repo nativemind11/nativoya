@@ -1,4 +1,4 @@
-// English conversation task: every person registers and works on their own. Standalone: no site accounts, access is by code.
+// 10-hour English conversation pairs. Standalone: no site accounts, access is by code.
 const express = require("express");
 const crypto = require("crypto");
 const ExcelJS = require("exceljs");
@@ -8,42 +8,67 @@ const { cleanText, createLimiter } = require("../config/joinLinks");
 const router = express.Router();
 const badCode = createLimiter(10), signup = createLimiter(20);
 const ipOf = (req) => String(req.headers["x-forwarded-for"] || req.socket.remoteAddress || "").split(",")[0].trim();
-const joinCode = () => crypto.randomBytes(5).toString("hex").toUpperCase();
+const newCode = () => crypto.randomBytes(5).toString("hex").toUpperCase();
 // Short codes people can remember; no look-alike characters (0/O, 1/I/L).
 const ABC = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 const shortCode = (n) => Array.from({ length: n }, () => ABC[crypto.randomInt(ABC.length)]).join("");
-// The code each person gets: one letter and three digits (K472).
-const personCode = (digits) => ABC.replace(/\d/g, "")[crypto.randomInt(23)] + String(crypto.randomInt(10 ** digits)).padStart(digits, "0");
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const wrap = (fn) => async (req, res) => {
   res.set("Cache-Control", "no-store");
   try { res.json(await fn(req)); } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
-    if (err.code === "23505") return res.status(409).json({ error: "This ID is already registered in the team|الـ ID ده متسجل قبل كده في الفريق" });
+    if (err.code === "23505") return res.status(409).json({ error: "This email is already registered in the team|الإيميل ده متسجل قبل كده في الفريق" });
     console.error(err);
     res.status(500).json({ error: "Something went wrong, try again|حصل خطأ، حاول تاني" });
   }
 };
+// All writes for one team are serialised, so a pair can never get a third person.
+async function inTeam(teamId, fn) {
+  const db = await pool.connect();
+  try {
+    await db.query("BEGIN");
+    await db.query("SELECT id FROM conv_teams WHERE id = $1 FOR UPDATE", [teamId]);
+    const out = await fn(db);
+    await db.query("COMMIT");
+    return out;
+  } catch (e) { await db.query("ROLLBACK"); throw e; } finally { db.release(); }
+}
+const nextPair = async (db, team) =>
+  (await db.query("SELECT COALESCE(MAX(pair_no),0)+1 AS n FROM conv_people WHERE team_id=$1", [team])).rows[0].n;
 
-// Arabic and Persian digits typed on a phone keyboard are saved as 0-9.
-const latinDigits = (v) => String(v ?? "").replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) & 15));
+// Every pair has a random code (shared by the two partners), so a code says nothing about how many people registered.
+async function syncCodes(db, team) {
+  const rows = (await db.query("SELECT id, pair_no, pair_code FROM conv_people WHERE team_id=$1 AND pair_no IS NOT NULL ORDER BY id", [team])).rows;
+  const codes = new Map();
+  for (const r of rows) if (r.pair_code && !codes.has(r.pair_no)) codes.set(r.pair_no, r.pair_code);
+  for (const r of rows) {
+    let code = codes.get(r.pair_no);
+    while (!code) {
+      const c = shortCode(4);
+      if (!(await db.query("SELECT 1 FROM conv_people WHERE pair_code=$1", [c])).rowCount) codes.set(r.pair_no, (code = c));
+    }
+    if (r.pair_code !== code) await db.query("UPDATE conv_people SET pair_code=$1 WHERE id=$2", [code, r.id]);
+  }
+}
+// Running number of each full pair, in registration order: across everyone for the admin, inside one team for a leader.
+const pairNumbers = async (team) => new Map((await pool.query(
+  `SELECT team_id, pair_no, row_number() OVER (ORDER BY MIN(id))::int AS num FROM conv_people
+   WHERE pair_no IS NOT NULL AND ($1::int IS NULL OR team_id=$1) GROUP BY team_id, pair_no HAVING COUNT(*)=2`, [team])).rows
+  .map((r) => [r.team_id + ":" + r.pair_no, r.num]));
+
+const SEAT = `(CASE WHEN EXISTS (SELECT 1 FROM conv_people x WHERE x.team_id=p.team_id AND x.pair_no=p.pair_no AND x.id<p.id) THEN 2 ELSE 1 END) AS seat`;
+
 function person(body) {
   const name = cleanText(body.name, 60);
-  const extId = cleanText(latinDigits(body.extId), 60);
+  const email = String(body.email || "").trim().toLowerCase() || null; // optional
   if (!/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(name)) throw fail(400, "Write the name in English|اكتب الاسم بالإنجليزي");
   if (!["male", "female"].includes(body.gender)) throw fail(400, "Choose a gender|اختار النوع");
-  if (!extId) throw fail(400, "Enter your ID|اكتب الـ ID");
-  return { name, extId, gender: body.gender };
+  if (email && (email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw fail(400, "Email is not valid|الإيميل مش صحيح");
+  return { name, email, gender: body.gender };
 }
-async function insert(team, p) {
-  for (let i = 0; i < 40; i++) {
-    const r = await pool.query(
-      "INSERT INTO conv_people (team_id,name,gender,ext_id,code) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (code) DO NOTHING RETURNING code, token",
-      [team, p.name, p.gender, p.extId, personCode(i < 20 ? 3 : 4)]); // a longer code only if the short ones run out
-    if (r.rows.length) return r.rows[0];
-  }
-  throw new Error("No free code");
-}
+const insert = (db, team, p, pair) => db.query(
+  "INSERT INTO conv_people (team_id,name,gender,email,pair_no) VALUES ($1,$2,$3,$4,$5) RETURNING id, token",
+  [team, p.name, p.gender, p.email, pair]);
 
 async function teamByJoin(code) {
   const r = await pool.query("SELECT id, leader_name, join_code FROM conv_teams WHERE join_code=$1", [String(code || "").toUpperCase()]);
@@ -54,16 +79,35 @@ router.get("/join/:code", wrap(async (req) => ({ leader: (await teamByJoin(req.p
 router.post("/register", wrap(async (req) => {
   if (signup(ipOf(req))) throw fail(429, "Too many tries, wait a minute|محاولات كتير، استنى دقيقة");
   const b = req.body || {}, p = person(b), team = await teamByJoin(b.team);
-  return insert(team.id, p);
+  const ref = String(b.with || "").slice(0, 8);
+  return inTeam(team.id, async (db) => {
+    const other = ref.length === 8 ? (await db.query(
+      `SELECT p.id, p.pair_no, (SELECT COUNT(*) FROM conv_people x WHERE x.team_id=p.team_id AND x.pair_no=p.pair_no)::int AS size
+       FROM conv_people p WHERE p.team_id=$1 AND left(p.token,8)=$2`, [team.id, ref])).rows[0] : null;
+    let pair = other && other.size === 1 ? other.pair_no : null;
+    if (other && !other.pair_no) {
+      pair = await nextPair(db, team.id);
+      await db.query("UPDATE conv_people SET pair_no=$1 WHERE id=$2", [pair, other.id]);
+    }
+    const joined = !!pair;
+    if (!joined) pair = await nextPair(db, team.id);
+    const { id, token } = (await insert(db, team.id, p, pair)).rows[0];
+    await syncCodes(db, team.id);
+    const pairCode = (await db.query("SELECT pair_code FROM conv_people WHERE id=$1", [id])).rows[0].pair_code;
+    return { token, pairCode, seat: joined ? 2 : 1, joined, joinCode: team.join_code };
+  });
 }));
 
-// A person follows their own status with their private token.
+// A person follows their own status with their private token. Partner: name and gender only.
 router.get("/me/:token", wrap(async (req) => {
   const r = await pool.query(
-    `SELECT p.name, p.gender, p.ext_id AS "extId", p.code, p.status, t.leader_name AS leader
+    `SELECT p.id, p.team_id, p.name, p.pair_no, p.pair_code AS "pairCode", p.status, t.leader_name AS leader, t.join_code AS "joinCode", left(p.token,8) AS ref, ${SEAT}
      FROM conv_people p JOIN conv_teams t ON t.id=p.team_id WHERE p.token=$1`, [req.params.token]);
   if (!r.rows.length) throw fail(404, "Registration not found. Contact your leader|التسجيل ده مش موجود (ممكن يكون اتمسح). كلم الليدر");
-  return r.rows[0];
+  const { id, team_id, pair_no, ...me } = r.rows[0];
+  const partner = pair_no ? (await pool.query(
+    `SELECT p.name, p.gender, p.pair_code AS "pairCode", ${SEAT} FROM conv_people p WHERE p.team_id=$1 AND p.pair_no=$2 AND p.id<>$3`, [team_id, pair_no, id])).rows[0] : null;
+  return { ...me, partner: partner || null };
 }));
 
 // ---- everything below needs an admin code or a leader code
@@ -91,20 +135,21 @@ router.get("/data", wrap(async (req) => {
     `SELECT t.id, t.leader_name AS leader, t.join_code AS "joinCode"${req.who.admin ? ', t.leader_code AS "leaderCode"' : ""}
      FROM conv_teams t ${where[0]} ORDER BY t.id`, where[1])).rows;
   const people = (await pool.query(
-    `SELECT p.token AS id, p.team_id AS "teamId", p.name, p.gender, p.ext_id AS "extId", p.code, p.status, p.token
-     FROM conv_people p JOIN conv_teams t ON t.id=p.team_id ${where[0]} ORDER BY p.team_id, p.id`, where[1])).rows;
+    `SELECT p.token AS id, p.team_id AS "teamId", p.name, p.gender, p.email, p.pair_no AS pair, p.pair_code AS "pairCode", p.status, p.token, ${SEAT}
+     FROM conv_people p JOIN conv_teams t ON t.id=p.team_id ${where[0]} ORDER BY p.team_id, p.pair_no NULLS LAST, p.id`, where[1])).rows;
+  const nums = await pairNumbers(req.who.admin ? null : req.who.team);
   const hide = (teamId) => (req.who.admin ? teamId : 0);
   return {
     admin: req.who.admin,
     teams: teams.map((t) => ({ ...t, id: hide(t.id) })),
-    people: people.map((p) => ({ ...p, teamId: hide(p.teamId) })),
+    people: people.map((p) => ({ ...p, num: nums.get(p.teamId + ":" + p.pair), teamId: hide(p.teamId) })),
   };
 }));
 router.post("/teams", wrap(async (req) => {
   adminOnly(req);
   const name = cleanText(req.body.name, 60);
   if (name.length < 2) throw fail(400, "Enter the leader name|اكتب اسم الليدر");
-  await pool.query("INSERT INTO conv_teams (leader_name,leader_code,join_code) VALUES ($1,$2,$3)", [name, shortCode(6), joinCode()]);
+  await pool.query("INSERT INTO conv_teams (leader_name,leader_code,join_code) VALUES ($1,$2,$3)", [name, shortCode(6), newCode()]);
   return { ok: true };
 }));
 router.delete("/teams/:id", wrap(async (req) => {
@@ -113,12 +158,40 @@ router.delete("/teams/:id", wrap(async (req) => {
   return { ok: true };
 }));
 router.post("/people", wrap(async (req) => {
-  await insert(teamOf(req), person(req.body));
+  const team = teamOf(req), p = person(req.body);
+  await inTeam(team, async (db) => {
+    await insert(db, team, p, await nextPair(db, team));
+    await syncCodes(db, team);
+  });
   return { ok: true };
+}));
+router.post("/pair", wrap(async (req) => {
+  const team = teamOf(req), ids = [...new Set((req.body.ids || []).map(String))];
+  if (ids.length !== 2) throw fail(400, "Select exactly two people|اختار شخصين بالظبط");
+  return inTeam(team, async (db) => {
+    const r = await db.query(
+      `SELECT p.id, p.pair_no, (SELECT COUNT(*) FROM conv_people x WHERE x.team_id=p.team_id AND x.pair_no=p.pair_no)::int AS size
+       FROM conv_people p WHERE p.team_id=$1 AND p.token=ANY($2) ORDER BY p.pair_no NULLS LAST, p.id`, [team, ids]);
+    if (r.rowCount !== 2 || r.rows.some((x) => x.size > 1)) throw fail(400, "One of them already has a partner|حد منهم معاه شريك بالفعل");
+    const n = r.rows[0].pair_no || (await nextPair(db, team));
+    await db.query("UPDATE conv_people SET pair_no=$1, status='new' WHERE team_id=$2 AND token=ANY($3)", [n, team, ids]);
+    await syncCodes(db, team);
+    return { ok: true };
+  });
+}));
+router.post("/unpair", wrap(async (req) => {
+  const team = teamOf(req);
+  return inTeam(team, async (db) => {
+    const r = await db.query("SELECT id FROM conv_people WHERE team_id=$1 AND pair_no=$2 ORDER BY id", [team, Number(req.body.pair) || 0]);
+    if (r.rowCount === 2) await db.query("UPDATE conv_people SET pair_no=$1, pair_code=NULL, status='new' WHERE id=$2", [await nextPair(db, team), r.rows[1].id]);
+    await db.query("UPDATE conv_people SET status='new' WHERE team_id=$1 AND pair_no=$2", [team, Number(req.body.pair) || 0]);
+    await syncCodes(db, team);
+    return { ok: true };
+  });
 }));
 router.post("/status", wrap(async (req) => {
   if (!["new", "recording", "done"].includes(req.body.status)) throw fail(400, "Unknown status|حالة غير معروفة");
-  await pool.query("UPDATE conv_people SET status=$1 WHERE token=$2 AND team_id=$3", [req.body.status, String(req.body.id || ""), teamOf(req)]);
+  await pool.query("UPDATE conv_people SET status=$1 WHERE team_id=$2 AND pair_no=$3", [req.body.status, teamOf(req), Number(req.body.pair) || 0]);
   return { ok: true };
 }));
 router.delete("/people/:id", wrap(async (req) => {
@@ -128,8 +201,8 @@ router.delete("/people/:id", wrap(async (req) => {
 // Admin and leader: edit a person (a leader only inside their own team).
 router.patch("/people/:id", wrap(async (req) => {
   const p = person(req.body);
-  await pool.query("UPDATE conv_people SET name=$1, gender=$2, ext_id=$3 WHERE token=$4 AND ($5::int IS NULL OR team_id=$5)",
-    [p.name, p.gender, p.extId, req.params.id, req.who.admin ? null : req.who.team]);
+  await pool.query("UPDATE conv_people SET name=$1, gender=$2, email=$3 WHERE token=$4 AND ($5::int IS NULL OR team_id=$5)",
+    [p.name, p.gender, p.email, req.params.id, req.who.admin ? null : req.who.team]);
   return { ok: true };
 }));
 // Admin: rename a leader, or replace a leaked leader code.
@@ -152,18 +225,24 @@ router.get("/export", async (req, res) => {
     const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
     const line = { style: "thin", color: { argb: "FFD5D9EC" } };
     const G = { male: L("Male", "ذكر"), female: L("Female", "أنثى") };
-    const S = { new: [L("Not started", "لسه"), "FFFFE8B0"], recording: [L("Recording", "بيسجل"), "FFBFD7FF"], done: [L("Done", "خلص"), "FFBDEBCB"] };
+    const S = { new: [L("Not started", "لسه"), "FFFFE8B0"], recording: [L("Recording", "بيسجلوا"), "FFBFD7FF"], done: [L("Done", "خلصوا"), "FFBDEBCB"] };
+    const nums = await pairNumbers(only);
     for (const [i, t] of teams.entries()) {
-      const rows = (await pool.query("SELECT name, gender, ext_id, code, status FROM conv_people WHERE team_id=$1 ORDER BY id", [t.id])).rows;
+      const rows = (await pool.query(`SELECT p.name, p.gender, p.email, p.pair_no, p.pair_code, p.status, ${SEAT}, COUNT(*) OVER (PARTITION BY p.pair_no)::int AS size FROM conv_people p WHERE p.team_id=$1 ORDER BY p.pair_no, p.id`, [t.id])).rows;
+      const numOf = (p) => nums.get(t.id + ":" + p.pair_no);
+      rows.sort((a, b) => (numOf(a) || 1e9) - (numOf(b) || 1e9)); // full pairs in order, then people still waiting
       const ws = wb.addWorksheet(`${i + 1} ${t.leader_name}`.replace(/[\\/*?:[\]]/g, " ").slice(0, 31), { views: [{ state: "frozen", ySplit: 2, rightToLeft: ar }] });
-      ws.columns = [8, 12, 30, 12, 24, 18].map((width) => ({ width }));
+      ws.columns = [12, 12, 30, 12, 34, 18].map((width) => ({ width }));
       ws.addRow([L(`Team ${t.leader_name}: ${rows.length} people`, `فريق ${t.leader_name}: ${rows.length} شخص`)]);
       ws.mergeCells("A1:F1");
-      ws.addRow(["#", L("Code", "الكود"), L("Name", "الاسم"), L("Gender", "النوع"), "ID", L("Status", "الحالة")]);
-      rows.forEach((p, n) => {
-        const row = ws.addRow([n + 1, p.code || "-", p.name, G[p.gender], p.ext_id || "-", S[p.status][0]]);
-        row.eachCell((c, col) => { c.fill = fill(col === 6 ? S[p.status][1] : n % 2 ? "FFEEF0FB" : "FFFFFFFF"); });
-      });
+      ws.addRow([L("Pair", "الثنائي"), L("Code", "الكود"), L("Name", "الاسم"), L("Gender", "النوع"), L("Email", "الإيميل"), L("Status", "الحالة")]);
+      let band = 0, last;
+      for (const p of rows) {
+        if (p.pair_no !== last) band++;
+        last = p.pair_no;
+        const row = ws.addRow([numOf(p) || "-", p.pair_code ? `${p.pair_code}-${p.seat}` : "-", p.name, G[p.gender], p.email || "-", p.size === 2 ? S[p.status][0] : L("No partner", "من غير شريك")]);
+        row.eachCell((c, n) => { c.fill = fill(n === 6 ? (p.size === 2 ? S[p.status][1] : "FFFFD0C7") : band % 2 ? "FFFFFFFF" : "FFEEF0FB"); });
+      }
       ws.eachRow((row, n) => {
         row.height = n < 3 ? 28 : 22;
         row.eachCell((c) => {
