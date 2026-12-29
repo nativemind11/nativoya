@@ -69,6 +69,8 @@ function translate() {
 let token = "", lastDay = "", last = 0, partner = "", busy = false, timer;
 try { token = localStorage.getItem("conv_account") || ""; } catch (e) {}
 const keep = (v) => { token = v; try { localStorage.setItem("conv_account", v); } catch (e) {} };
+// a private chat link (conv-chat.html#token) signs its owner in
+if (location.hash.length > 1) { keep(location.hash.slice(1)); history.replaceState(null, "", location.pathname); }
 async function call(path, body) {
   const r = await fetch(API + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
   const j = await r.json().catch(() => ({}));
