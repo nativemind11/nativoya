@@ -114,6 +114,43 @@ router.get("/me/:token", wrap(async (req) => {
   return { ...me, partner: partner || null };
 }));
 
+// ---- account login and chat between the two partners
+const badLogin = createLimiter(8), sending = createLimiter(40);
+router.post("/login", wrap(async (req) => {
+  const m = String(req.body.code || "").toUpperCase().replace(/\s/g, "").match(/^([A-Z0-9]+?)-?([12])$/);
+  const rows = m ? (await pool.query(`SELECT p.token, ${SEAT} FROM conv_people p WHERE p.pair_code=$1`, [m[1]])).rows : [];
+  const hit = rows.find((r) => r.seat === Number(m[2]));
+  if (hit) return { token: hit.token };
+  if (badLogin(ipOf(req))) throw fail(429, "Too many tries, wait a minute|محاولات كتير، استنى دقيقة");
+  throw fail(401, "Wrong code|الكود غلط");
+}));
+async function chatters(token) {
+  const me = (await pool.query("SELECT id, team_id, pair_no FROM conv_people WHERE token=$1", [token])).rows[0];
+  if (!me) throw fail(404, "Account not found|الحساب مش موجود");
+  const other = me.pair_no ? (await pool.query("SELECT id FROM conv_people WHERE team_id=$1 AND pair_no=$2 AND id<>$3", [me.team_id, me.pair_no, me.id])).rows[0] : null;
+  return { me: me.id, other: other ? other.id : null };
+}
+router.get("/chat/:token", wrap(async (req) => {
+  const { me, other } = await chatters(req.params.token);
+  if (!other) return { messages: [], readUpTo: 0 };
+  await pool.query("UPDATE conv_messages SET read_at=now() WHERE sender=$1 AND receiver=$2 AND read_at IS NULL", [other, me]);
+  const after = Number(req.query.after) || 0;
+  const rows = (await pool.query(
+    `SELECT * FROM (SELECT id::int AS id, sender=$1 AS mine, body, created_at AS at FROM conv_messages
+     WHERE ((sender=$1 AND receiver=$2) OR (sender=$2 AND receiver=$1)) AND id>$3 ORDER BY id ${after ? "ASC" : "DESC"} LIMIT 200) m ORDER BY id`, [me, other, after])).rows;
+  const read = (await pool.query("SELECT COALESCE(MAX(id),0)::int AS n FROM conv_messages WHERE sender=$1 AND receiver=$2 AND read_at IS NOT NULL", [me, other])).rows[0].n;
+  return { messages: rows, readUpTo: read };
+}));
+router.post("/chat/:token", wrap(async (req) => {
+  const body = String(req.body.text || "").trim().slice(0, 1000);
+  if (!body) throw fail(400, "Write a message|اكتب رسالة");
+  if (sending(req.params.token)) throw fail(429, "Slow down a little|استنى شوية");
+  const { me, other } = await chatters(req.params.token);
+  if (!other) throw fail(400, "You have no partner yet|لسه مالكش شريك");
+  await pool.query("INSERT INTO conv_messages (sender,receiver,body) VALUES ($1,$2,$3)", [me, other, body]);
+  return { ok: true };
+}));
+
 // ---- everything below needs an admin code or a leader code
 router.use(async (req, res, next) => {
   try {
@@ -139,7 +176,8 @@ router.get("/data", wrap(async (req) => {
     `SELECT t.id, t.leader_name AS leader, t.join_code AS "joinCode"${req.who.admin ? ', t.leader_code AS "leaderCode"' : ""}
      FROM conv_teams t ${where[0]} ORDER BY t.id`, where[1])).rows;
   const people = (await pool.query(
-    `SELECT p.token AS id, p.team_id AS "teamId", p.name, p.gender, p.email, p.ext_id AS "extId", p.pair_no AS pair, p.pair_code AS "pairCode", p.status, p.token, ${SEAT}
+    `SELECT p.token AS id, p.team_id AS "teamId", p.name, p.gender, p.email, p.ext_id AS "extId", p.pair_no AS pair, p.pair_code AS "pairCode", p.status, p.token, ${SEAT},
+       to_char(p.created_at AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') AS day, to_char(p.exported_at AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') AS exported
      FROM conv_people p JOIN conv_teams t ON t.id=p.team_id ${where[0]} ORDER BY p.team_id, p.pair_no NULLS LAST, p.id`, where[1])).rows;
   const nums = await pairNumbers(req.who.admin ? null : req.who.team);
   const hide = (teamId) => (req.who.admin ? teamId : 0);
@@ -178,7 +216,7 @@ router.post("/pair", wrap(async (req) => {
        FROM conv_people p WHERE p.team_id=$1 AND p.token=ANY($2) ORDER BY p.pair_no NULLS LAST, p.id`, [team, ids]);
     if (r.rowCount !== 2 || r.rows.some((x) => x.size > 1)) throw fail(400, "One of them already has a partner|حد منهم معاه شريك بالفعل");
     const n = r.rows[0].pair_no || (await nextPair(db, team));
-    await db.query("UPDATE conv_people SET pair_no=$1, status='new' WHERE team_id=$2 AND token=ANY($3)", [n, team, ids]);
+    await db.query("UPDATE conv_people SET pair_no=$1, status='new', exported_at=NULL WHERE team_id=$2 AND token=ANY($3)", [n, team, ids]);
     await syncCodes(db, team);
     return { ok: true };
   });
@@ -187,8 +225,8 @@ router.post("/unpair", wrap(async (req) => {
   const team = teamOf(req);
   return inTeam(team, async (db) => {
     const r = await db.query("SELECT id FROM conv_people WHERE team_id=$1 AND pair_no=$2 ORDER BY id", [team, Number(req.body.pair) || 0]);
-    if (r.rowCount === 2) await db.query("UPDATE conv_people SET pair_no=$1, pair_code=NULL, status='new' WHERE id=$2", [await nextPair(db, team), r.rows[1].id]);
-    await db.query("UPDATE conv_people SET status='new' WHERE team_id=$1 AND pair_no=$2", [team, Number(req.body.pair) || 0]);
+    if (r.rowCount === 2) await db.query("UPDATE conv_people SET pair_no=$1, pair_code=NULL, status='new', exported_at=NULL WHERE id=$2", [await nextPair(db, team), r.rows[1].id]);
+    await db.query("UPDATE conv_people SET status='new', exported_at=NULL WHERE team_id=$1 AND pair_no=$2", [team, Number(req.body.pair) || 0]);
     await syncCodes(db, team);
     return { ok: true };
   });
@@ -219,25 +257,28 @@ router.patch("/teams/:id", wrap(async (req) => {
   return { ok: true };
 }));
 
-// Formatted Excel file: a leader gets their team, an admin gets one tab per leader.
+// Excel of full pairs only. scope=new|old|all, optional day. A leader download marks pairs as exported.
 router.get("/export", async (req, res) => {
   try {
     const ar = req.query.lang === "ar", L = (en, a) => (ar ? a : en);
     const only = req.who.admin ? null : req.who.team;
+    const scope = String(req.query.scope || "all"), day = String(req.query.day || ""), sent = [];
     const teams = (await pool.query("SELECT id, leader_name FROM conv_teams WHERE ($1::int IS NULL OR id=$1) ORDER BY id", [only])).rows;
     const wb = new ExcelJS.Workbook();
     const fill = (argb) => ({ type: "pattern", pattern: "solid", fgColor: { argb } });
     const line = { style: "thin", color: { argb: "FFD5D9EC" } };
     const G = { male: L("Male", "ذكر"), female: L("Female", "أنثى") };
-    const S = { new: [L("Not started", "لسه"), "FFFFE8B0"], recording: [L("Recording", "بيسجلوا"), "FFBFD7FF"], done: [L("Done", "خلصوا"), "FFBDEBCB"] };
+    const S = { new: [L("Not started", "لسه مبدأوش"), "FFFFE8B0"], recording: [L("Recording", "بيسجلوا"), "FFBFD7FF"], done: [L("Done", "خلصوا"), "FFBDEBCB"] };
     const nums = await pairNumbers(only);
     for (const [i, t] of teams.entries()) {
-      const rows = (await pool.query(`SELECT p.name, p.gender, p.email, p.ext_id, p.pair_no, p.pair_code, p.status, ${SEAT}, COUNT(*) OVER (PARTITION BY p.pair_no)::int AS size FROM conv_people p WHERE p.team_id=$1 ORDER BY p.pair_no, p.id`, [t.id])).rows;
+      const found = (await pool.query(`SELECT p.id, bool_and(p.exported_at IS NOT NULL) OVER (PARTITION BY p.pair_no) AS old, to_char(MAX(p.exported_at) OVER (PARTITION BY p.pair_no) AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') AS xday, p.name, p.gender, p.email, p.ext_id, p.pair_no, p.pair_code, p.status, ${SEAT}, COUNT(*) OVER (PARTITION BY p.pair_no)::int AS size FROM conv_people p WHERE p.team_id=$1 ORDER BY p.pair_no, p.id`, [t.id])).rows;
+      const rows = found.filter((p) => p.size === 2 && p.pair_no !== null && (scope !== "new" || !p.old) && (scope !== "old" || p.old) && (!day || (p.old && p.xday === day)));
+      sent.push(...rows.map((p) => p.id));
       const numOf = (p) => nums.get(t.id + ":" + p.pair_no);
-      rows.sort((a, b) => (numOf(a) || 1e9) - (numOf(b) || 1e9)); // full pairs in order, then people still waiting
+      rows.sort((a, b) => numOf(a) - numOf(b) || a.seat - b.seat);
       const ws = wb.addWorksheet(`${i + 1} ${t.leader_name}`.replace(/[\\/*?:[\]]/g, " ").slice(0, 31), { views: [{ state: "frozen", ySplit: 2, rightToLeft: ar }] });
       ws.columns = [12, 12, 30, 24, 12, 34, 18].map((width) => ({ width }));
-      ws.addRow([L(`Team ${t.leader_name}: ${rows.length} people`, `فريق ${t.leader_name}: ${rows.length} شخص`)]);
+      ws.addRow([L(`Team ${t.leader_name}: ${rows.length / 2} pairs`, `فريق ${t.leader_name}: ${rows.length / 2} ثنائي`)]);
       ws.mergeCells("A1:G1");
       ws.addRow([L("Pair", "الثنائي"), L("Code", "الكود"), L("Name", "الاسم"), L("ID (not ID user)", "ID (ليس ID user)"), L("Gender", "النوع"), L("Email", "الإيميل"), L("Status", "الحالة")]);
       let band = 0, last;
@@ -259,6 +300,7 @@ router.get("/export", async (req, res) => {
     if (!teams.length) wb.addWorksheet("Empty");
     const buf = await wb.xlsx.writeBuffer();
     res.set({ "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Cache-Control": "no-store" });
+    if (!req.who.admin && sent.length) await pool.query("UPDATE conv_people SET exported_at=now() WHERE id=ANY($1) AND exported_at IS NULL", [sent]);
     res.send(Buffer.from(buf));
   } catch (e) { console.error(e); res.status(500).json({ error: "Could not build the sheet|تعذر تجهيز الشيت" }); }
 });

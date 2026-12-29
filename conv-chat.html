@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>My account — Nativoya</title>
+<link rel="icon" type="image/svg+xml" href="assets/logo-icon.svg">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&family=Cairo:wght@400;600&display=swap">
+<style>
+:root{--bg:#e9e4dc;--dot:#d8d1c6;--card:#fff;--ink:#111b21;--mute:#667781;--head:#075e54;--main:#008069;--mine:#d9fdd3;--field:#fff;--bar:#f0f2f5;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0b141a;--dot:#18252d;--card:#202c33;--ink:#e9edef;--mute:#8696a0;--head:#202c33;--main:#00a884;--mine:#005c4b;--field:#2a3942;--bar:#202c33;color-scheme:dark}}
+*{box-sizing:border-box}html,body{margin:0;height:100%}body{background:var(--bar);color:var(--ink);font:15.5px/1.45 Outfit,Cairo,sans-serif}
+main{max-width:720px;height:100dvh;margin:auto;display:flex;flex-direction:column;position:relative;background:var(--bg) radial-gradient(var(--dot) 1.5px,transparent 2px) 0 0/22px 22px}[hidden]{display:none!important}
+input,textarea{font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--dot);border-radius:24px;padding:12px 16px;width:100%}
+:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+button{font:600 1rem Outfit,Cairo,sans-serif;background:var(--main);color:#fff;border:0;border-radius:24px;padding:12px 18px;cursor:pointer}button:disabled{opacity:.6}
+#login{margin:auto;width:min(92%,380px);background:var(--card);padding:28px 24px;border-radius:20px;display:grid;gap:14px;text-align:center;box-shadow:0 8px 30px #0002}
+#login h2{margin:0}#login input{text-align:center;text-transform:uppercase;letter-spacing:2px;font-size:1.3rem;margin-top:6px}
+.logo{width:68px;height:68px;margin:auto;border-radius:50%;background:var(--main);display:grid;place-items:center}
+svg{width:24px;height:24px;fill:#fff}.logo svg{width:34px;height:34px}
+#app{display:flex;flex-direction:column;flex:1;min-height:0}
+header{display:flex;gap:12px;align-items:center;padding:9px 14px;background:var(--head);color:#fff}header div{flex:1;min-width:0}header b{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}header small{display:block;opacity:.85;font-size:.78rem}#lead{opacity:1;font-weight:600}
+.av{width:42px;height:42px;border-radius:50%;background:#dfe5e7;color:#075e54;display:grid;place-items:center;font-weight:600;flex:none}
+#out,#lang2{background:none;border:1px solid #fff6;padding:6px 12px;font-size:.82rem}
+#list{flex:1;overflow-y:auto;padding:14px 4%;display:flex;flex-direction:column;gap:3px}
+.day,.note{align-self:center;background:var(--card);color:var(--mute);font-size:.76rem;border-radius:8px;padding:4px 12px;margin:8px 0;box-shadow:0 1px 1px #0002;text-align:center}
+.m{max-width:82%;align-self:flex-start;background:var(--card);padding:6px 10px 4px;border-radius:0 10px 10px 10px;white-space:pre-wrap;overflow-wrap:anywhere;position:relative;box-shadow:0 1px 1px #0002;margin-top:6px}
+.m.mine{align-self:flex-end;background:var(--mine);border-radius:10px 0 10px 10px}
+.m::before{content:"";position:absolute;top:0;left:-7px;border-top:9px solid var(--card);border-left:7px solid transparent}
+.m.mine::before{left:auto;right:-7px;border-top-color:var(--mine);border-left:0;border-right:7px solid transparent}
+.m+.m:not(.mine),.m.mine+.m.mine{margin-top:0;border-radius:10px}.m+.m:not(.mine)::before,.m.mine+.m.mine::before{display:none}
+.t{display:block;direction:ltr;text-align:right;font-size:.68rem;color:var(--mute)}.t.read i{color:#53bdeb}.t i{font-style:normal;letter-spacing:-3px;margin-inline-start:4px}
+#send{display:flex;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));align-items:flex-end}
+textarea{resize:none;height:48px;box-shadow:0 1px 2px #0002}
+[dir=rtl] #go svg{transform:scaleX(-1)}
+#go{width:48px;height:48px;padding:0;border-radius:50%;flex:none;display:grid;place-items:center}
+#lang{position:absolute;top:12px;inset-inline-end:12px;padding:6px 14px;font-size:.85rem}
+#app:not([hidden])~#err{top:84px}#app:not([hidden])~#lang,main.in #lang{display:none}
+#err{position:absolute;top:66px;left:12px;right:12px;text-align:center;background:#b3261e;color:#fff;border-radius:10px;padding:6px}#err:empty{display:none}
+</style>
+</head>
+<body>
+<main>
+<button id="lang" type="button"></button>
+<form id="login" hidden><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 0-1z"/></svg></div><h2 data-t="signin"></h2>
+<label><span data-t="code"></span><input name="code" required dir="ltr" placeholder="K7MP-1"></label>
+<button data-t="enter"></button></form>
+<div id="app" hidden>
+<header><span class="av" id="av"></span><div><b id="partner" dir="auto"></b><small id="lead"></small><small id="me"></small></div><button id="lang2" type="button"></button><button id="out" data-t="out"></button></header>
+<div id="list" dir="ltr" aria-live="polite"></div>
+<form id="send"><textarea id="text" maxlength="1000" dir="auto"></textarea><button id="go"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20.5 21 12 3 3.5 3 10l12 2-12 2z"/></svg></button></form>
+</div>
+<div id="err" role="alert"></div>
+</main>
+<script>
+const API = "https://nativoya.vercel.app/api/conv", $ = (s) => document.querySelector(s);
+const W = { leader:["Team leader","التيم ليدر"], title:["My account","حسابي"], signin:["Sign in","تسجيل الدخول"], code:["Your code","الكود بتاعك"], enter:["Sign in","دخول"], out:["Sign out","خروج"], msg:["Write a message","اكتب رسالة"], send:["Send","إرسال"], waiting:["Waiting for a partner","مستني شريك"], hello:["Say hello 👋","ابدأ الكلام 👋"], offline:["Cannot reach the server","مفيش اتصال بالسيرفر"] };
+let lang = "en";
+try { lang = localStorage.getItem("conv_lang") || "en"; } catch (e) {}
+const t = (k) => W[k][lang === "ar" ? 1 : 0], locale = () => (lang === "ar" ? "ar-EG" : "en-GB");
+function translate() {
+  Object.assign(document.documentElement, { lang, dir: lang === "ar" ? "rtl" : "ltr" });
+  document.title = t("title") + " — Nativoya";
+  document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
+  $("#text").placeholder = t("msg"); $("#text").setAttribute("aria-label", t("msg"));
+  $("#go").setAttribute("aria-label", t("send"));
+  $("#lang").textContent = $("#lang2").textContent = lang === "ar" ? "English" : "العربية";
+  $("#err").textContent = "";
+}
+let token = "", lastDay = "", last = 0, partner = "", busy = false, timer;
+try { token = localStorage.getItem("conv_account") || ""; } catch (e) {}
+const keep = (v) => { token = v; try { localStorage.setItem("conv_account", v); } catch (e) {} };
+async function call(path, body) {
+  const r = await fetch(API + path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error((j.error || "Error|حصل خطأ").split("|")[lang === "ar" ? 1 : 0] || j.error), { status: r.status });
+  return j;
+}
+function add(cls, text) { const d = document.createElement("div"); d.dir = "auto"; d.className = cls; d.textContent = text; if (cls.startsWith("m")) d.dir = "ltr"; $("#list").append(d); return d; }
+function screen() { document.querySelector("main").classList.toggle("in", !!token); $("#login").hidden = !!token; $("#app").hidden = !token; }
+function signOut() { keep(""); last = 0; lastDay = ""; partner = ""; $("#list").textContent = ""; screen(); }
+async function refresh() {
+  if (!token || busy) return;
+  busy = true;
+  const used = token;
+  try {
+    const m = await call("/me/" + used);
+    const name = m.partner ? m.partner.name : "";
+    if (name !== partner) { partner = name; last = 0; lastDay = ""; $("#list").textContent = ""; }
+    $("#partner").textContent = name || t("waiting");
+    $("#av").textContent = (name || m.name)[0].toUpperCase();
+    $("#lead").textContent = t("leader") + ": \u2068" + m.leader + "\u2069";
+    $("#me").textContent = m.name + " · " + m.pairCode + "-" + m.seat;
+    $("#send").hidden = !name;
+    const c = await call("/chat/" + used + "?after=" + last);
+    if (used !== token) return;
+    for (const x of c.messages) {
+      const when = new Date(x.at), dayKey = when.toLocaleDateString(locale(), { day: "numeric", month: "long", year: "numeric" });
+      if (dayKey !== lastDay) { lastDay = dayKey; add("day", dayKey); }
+      const d = add("m" + (x.mine ? " mine" : ""), ""), body = document.createElement("bdi"), s = document.createElement("span");
+      body.textContent = x.body; d.dataset.id = x.id; s.className = "t";
+      s.textContent = when.toLocaleTimeString(locale(), { hour: "2-digit", minute: "2-digit" });
+      if (x.mine) s.append(document.createElement("i"));
+      d.append(body, s); last = x.id;
+    }
+    document.querySelectorAll(".m.mine").forEach((d) => { const s = d.lastChild, seen = Number(d.dataset.id) <= c.readUpTo; s.classList.toggle("read", seen); s.lastChild.textContent = seen ? "✓✓" : "✓"; });
+    if (name && !$("#list").firstChild) add("note", t("hello"));
+    if (c.messages.length) $("#list").querySelector(".note")?.remove();
+    if (c.messages.length) $("#list").scrollTop = $("#list").scrollHeight;
+    $("#err").textContent = "";
+  } catch (e) { if (e.status === 404) signOut(); $("#err").textContent = e instanceof TypeError ? t("offline") : e.message; }
+  finally { busy = false; }
+}
+$("#login").onsubmit = async (e) => {
+  e.preventDefault();
+  try { keep((await call("/login", Object.fromEntries(new FormData(e.target)))).token); $("#err").textContent = ""; e.target.reset(); screen(); refresh(); }
+  catch (x) { $("#err").textContent = x.message; }
+};
+$("#send").onsubmit = async (e) => {
+  e.preventDefault();
+  const text = $("#text").value.trim();
+  if (!text) return;
+  $("#go").disabled = true;
+  try { await call("/chat/" + token, { text }); $("#text").value = ""; await refresh(); }
+  catch (x) { $("#err").textContent = x.message; }
+  $("#go").disabled = false;
+};
+$("#text").onkeydown = (e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("#send").requestSubmit(); } };
+$("#out").onclick = signOut;
+$("#lang").onclick = $("#lang2").onclick = () => {
+  lang = lang === "ar" ? "en" : "ar";
+  try { localStorage.setItem("conv_lang", lang); } catch (e) {}
+  translate(); last = 0; lastDay = ""; $("#list").textContent = ""; refresh();
+};
+translate(); screen(); refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 4000);
+</script>
+</body>
+</html>
