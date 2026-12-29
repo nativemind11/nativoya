@@ -58,6 +58,7 @@ let lang = "en";
 try { lang = localStorage.getItem("conv_lang") || "en"; } catch (e) {}
 const t = (k) => W[k][lang === "ar" ? 1 : 0], locale = () => (lang === "ar" ? "ar-EG" : "en-GB");
 function translate() {
+  if (embed) { $("#lang").style.display = $("#lang2").style.display = $("#out").style.display = "none"; }
   Object.assign(document.documentElement, { lang, dir: lang === "ar" ? "rtl" : "ltr" });
   document.title = t("title") + " — Nativoya";
   document.querySelectorAll("[data-t]").forEach((el) => (el.textContent = t(el.dataset.t)));
@@ -67,8 +68,9 @@ function translate() {
   $("#err").textContent = "";
 }
 let token = "", lastDay = "", last = 0, partner = "", busy = false, timer;
+const embed = new URLSearchParams(location.search).has("embed"); // shown inside the follow page
 try { token = localStorage.getItem("conv_account") || ""; } catch (e) {}
-const keep = (v) => { token = v; try { localStorage.setItem("conv_account", v); } catch (e) {} };
+const keep = (v) => { token = v; if (embed) return; try { localStorage.setItem("conv_account", v); } catch (e) {} };
 // a private chat link (conv-chat.html#token) signs its owner in
 if (location.hash.length > 1) { keep(location.hash.slice(1)); history.replaceState(null, "", location.pathname); }
 async function call(path, body) {
