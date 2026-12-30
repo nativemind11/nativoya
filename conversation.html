@@ -64,7 +64,7 @@ summary{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointe
 .fld{margin-bottom:14px}.fld>b{display:block}.combo input[role=combobox]{cursor:pointer}
 .opts{max-height:220px;overflow-y:auto;margin-top:4px;border:1.5px solid var(--line);border-radius:12px;background:var(--card)}
 .opts button{display:flex;gap:10px;width:100%;border:0;border-radius:0;text-align:start;font-weight:400}.opts button span{margin-inline-start:auto;color:var(--mute)}.opts button:hover,.opts button.on{background:var(--main);color:#fff}.opts button.on span,.opts button:hover span{color:#fff}.opts p{margin:0;padding:10px;color:var(--mute)}
-.tel{display:flex;gap:8px;direction:ltr}.tel select{width:132px;flex:none}.tel input{flex:1;min-width:0}
+.tel{display:flex;gap:8px;direction:ltr}.tel input{flex:1;min-width:0}.tel input[role=combobox]{flex:0 0 132px}
 </style>
 </head>
 <body>
@@ -102,10 +102,8 @@ function chrome() {
 $("#lang").onclick = () => {
   const typed = [...all("#app input:not([type=radio]):not([type=checkbox])")].map((i) => i.value);
   const picked = [...all("#app input:checked")].map((i) => [i.name, i.value]);
-  const dials = [...all("#app select[name=dial]")].map((s) => s.value);
   lang = lang === "ar" ? "en" : "ar"; store("conv_lang", lang); $("#msg").textContent = ""; chrome(); view();
   all("#app input:not([type=radio]):not([type=checkbox])").forEach((i, n) => (i.value = typed[n] || ""));
-  all("#app select[name=dial]").forEach((s, n) => (s.value = dials[n] || ""));
   bindCountry($("#app"));
   picked.forEach(([n, v]) => { const i = $(`#app input[name="${n}"][value="${v}"]`); if (i) { i.checked = true; i.dispatchEvent(new Event("change", { bubbles: true })); } });
 };
@@ -157,17 +155,19 @@ function joinPhone(iso, local) {
   return d + (KEEP0.includes(iso) ? n : n.replace(/^0+/, ""));
 }
 
+const dialText = (c) => (c ? `${flag(c)} +${DIAL[c]}` : "");
+const needText = (box) => (box.hasAttribute("data-dial") ? L("Choose the country code from the list", "اختار كود الدولة من القايمة") : L("Choose your country from the list", "اختار دولتك من القايمة"));
 const countryFields = (p, own) => {
-  const req = own ? "required" : "", [iso, local] = splitPhone(p.phone, p.country), list = sorted();
+  const req = own ? "required" : "", [iso, local] = splitPhone(p.phone, p.country);
   return `<div class="fld combo"><b>${L("Country", "الدولة")}</b><input type="hidden" name="country" value="${esc(p.country)}"><input role="combobox" aria-expanded="false" aria-label="${L("Country", "الدولة")}" autocomplete="off" ${req} ${own ? "data-own" : ""} placeholder="${L("Search for your country", "ابحث عن دولتك")}" value="${esc(cname(p.country))}"><div class="opts" role="listbox" hidden></div></div>
-  <div class="fld"><b>${L("WhatsApp number", "رقم الواتساب")}</b><div class="tel"><select name="dial" ${req} aria-label="${L("Country code", "كود الدولة")}"><option value="">${L("Code", "الكود")}</option>${list.map((c) => `<option value="${c}" ${c === iso ? "selected" : ""}>${flag(c)} +${DIAL[c]} ${c}</option>`).join("")}</select><input name="local" type="tel" inputmode="tel" maxlength="20" ${req} aria-label="${L("WhatsApp number", "رقم الواتساب")}" value="${esc(local)}" placeholder="10 1234 5678"></div></div>`;
+  <div class="fld combo" data-dial><b>${L("WhatsApp number", "رقم الواتساب")}</b><input type="hidden" name="dial" value="${iso}"><div class="tel"><input role="combobox" aria-expanded="false" aria-label="${L("Country code", "كود الدولة")}" autocomplete="off" ${req} ${own ? "data-own" : ""} placeholder="${L("Code", "الكود")}" value="${dialText(iso)}"><input name="local" type="tel" inputmode="tel" maxlength="20" ${req} aria-label="${L("WhatsApp number", "رقم الواتساب")}" value="${esc(local)}" placeholder="10 1234 5678"></div><div class="opts" role="listbox" hidden></div></div>`;
 };
 
 // show the chosen country's name again (after redraws, language change or a cancelled search)
 function syncCountry(box) {
-  const [value, input] = box.querySelectorAll("input"), list = box.querySelector(".opts");
-  input.value = cname(value.value);
-  input.setCustomValidity(input.hasAttribute("data-own") && !value.value ? L("Choose your country from the list", "اختار دولتك من القايمة") : "");
+  const value = box.querySelector("input[type=hidden]"), input = box.querySelector("input[role=combobox]"), list = box.querySelector(".opts");
+  input.value = box.hasAttribute("data-dial") ? dialText(value.value) : cname(value.value);
+  input.setCustomValidity(input.hasAttribute("data-own") && !value.value ? needText(box) : "");
   input.setAttribute("aria-expanded", "false");
   list.hidden = true;
 }
@@ -176,20 +176,22 @@ function searchCountry(input, typed) {
   const hits = sorted().filter((c) => !q || plain(cname(c, "ar")).includes(q) || plain(cname(c, "en")).includes(q) || DIAL[c].startsWith(q) || c.toLowerCase() === q);
   list.innerHTML = hits.map((c) => `<button type="button" role="option" tabindex="-1" data-c="${c}">${flag(c)} ${esc(cname(c))}<span dir="ltr">+${DIAL[c]}</span></button>`).join("") || `<p>${L("No results", "مفيش نتايج")}</p>`;
   list.firstElementChild?.classList.add("on");
-  list.hidden = false; list.scrollTop = 0;
+  list.hidden = false; list.scrollTop = 0; list.scrollIntoView({ block: "nearest" });
   input.setAttribute("aria-expanded", "true");
 }
 function pickCountry(box, c) {
-  box.querySelector("[name=country]").value = c;
-  const dial = box.closest("form").querySelector("[name=dial]");
-  dial.value = c; // the dial code follows the country
+  box.querySelector("input[type=hidden]").value = c;
   syncCountry(box);
+  if (box.hasAttribute("data-dial")) return;
+  const dial = box.closest("form").querySelector(".combo[data-dial]"); // the dial code follows the country
+  dial.querySelector("input[type=hidden]").value = c;
+  syncCountry(dial);
 }
 const isCombo = (el) => el.matches?.("input[role=combobox]");
 const openCombo = (e) => { const el = e.target; if (isCombo(el) && el.closest(".combo").querySelector(".opts").hidden) { el.select(); searchCountry(el, ""); } };
 document.addEventListener("focusin", openCombo);
 document.addEventListener("click", openCombo);
-document.addEventListener("input", (e) => { if (isCombo(e.target)) { e.target.setCustomValidity(L("Choose your country from the list", "اختار دولتك من القايمة")); searchCountry(e.target, e.target.value); } });
+document.addEventListener("input", (e) => { if (isCombo(e.target)) { e.target.setCustomValidity(needText(e.target.closest(".combo"))); searchCountry(e.target, e.target.value); } });
 document.addEventListener("focusout", (e) => { if (isCombo(e.target)) syncCountry(e.target.closest(".combo")); });
 document.addEventListener("mousedown", (e) => { if (e.target.closest?.(".opts")) e.preventDefault(); }); // keep focus while scrolling or picking
 document.addEventListener("click", (e) => { const b = e.target.closest?.(".opts [data-c]"); if (b) pickCountry(b.closest(".combo"), b.dataset.c); });
