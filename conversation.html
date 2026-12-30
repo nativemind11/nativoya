@@ -119,7 +119,7 @@ const partnerBox = (joinCode, ref) => { const l = url("team", joinCode) + "&with
 const chatBox = (token, paired) => `<hr><p><b>${paired ? (lang === "ar" ? "ده الشات اللي هتكلم عليه شريكك." : "This is the chat where you will talk with your partner.") : (lang === "ar" ? "لما الليدر يسجلك مع شريك هتكلمه من خلال اللينك ده." : "When your leader pairs you with a partner, you will talk with them through this link.")}</b></p><a class="btn pri" href="conv-chat.html#${encodeURIComponent(token)}">${lang === "ar" ? "افتح الشات" : "Open the chat"}</a><p class="mute">${lang === "ar" ? "اللينك ده خاص بيك، متبعتوش لحد." : "This link is private to you. Do not share it."}</p>`;
 const bindShare = () => on("[data-share]", "click", (b) => copy(b, b.dataset.share));
 const radios = (name, keys, val) => `<div class="seg">${keys.map((k) => `<label><input type="radio" name="${name}" value="${k}" required ${val === k ? "checked" : ""}><span>${t(k)}</span></label>`).join("")}</div>`;
-const fields = (p = {}) => `<label>${t("name")}<input name="name" required maxlength="60" value="${esc(p.name)}" dir="ltr"></label><label>${t("extId")}<input name="extId" required maxlength="60" value="${esc(p.extId)}" dir="ltr"></label><b>${t("gender")}</b>${radios("gender", ["male", "female"], p.gender)}<label>${t("email")}<input name="email" type="email" required maxlength="120" value="${esc(p.email)}" dir="ltr"></label>`;
+const fields = (p = {}, nameLabel = t("name")) => `<label>${nameLabel}<input name="name" required maxlength="60" value="${esc(p.name)}" dir="ltr"></label><label>${t("extId")}<input name="extId" required maxlength="60" value="${esc(p.extId)}" dir="ltr"></label><b>${t("gender")}</b>${radios("gender", ["male", "female"], p.gender)}<label>${t("email")}<input name="email" type="email" required maxlength="120" value="${esc(p.email)}" dir="ltr"></label>`;
 const form = (el) => Object.fromEntries(new FormData(el));
 
 async function joinStart() {
@@ -133,7 +133,7 @@ async function joinStart() {
       on("#cp", "click", (b) => copy(b, mine));
       return;
     }
-    $("#app").innerHTML = `<form class="card narrow" id="f"><h3>${t("joinTeam")} <bdi>${esc(leader)}</bdi></h3>${fields()}<button class="pri wide">${t("register")}</button></form>`;
+    $("#app").innerHTML = `<form class="card narrow" id="f"><h3>${t("joinTeam")} <bdi>${esc(leader)}</bdi></h3>${fields({}, lang === "ar" ? "الاسم كما كتبته في منصة التسجيل الأساسية بالظبط" : "Your name, exactly as you wrote it on the main registration platform")}<button class="pri wide">${t("register")}</button></form>`;
     const f = $("#f");
     f.onsubmit = (e) => { e.preventDefault(); const b = f.querySelector("button"); b.disabled = true; run(async () => { result = await call("/register", "POST", { ...form(f), team, with: qs.get("with") }); view(); }).finally(() => (b.disabled = false)); };
   });
