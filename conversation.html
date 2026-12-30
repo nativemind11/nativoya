@@ -128,7 +128,7 @@ async function joinStart() {
   show(() => {
     if (result) {
       const mine = url("me", result.token);
-      $("#app").innerHTML = `<div class="card narrow"><h3>${t("ok")}</h3><div>${t("yourCode")}</div><div class="big" dir="ltr">${pid(result)}</div>${result.joined ? "" : partnerBox(result.joinCode, result.token.slice(0, 8))}${chatBox(result.token, result.joined)}<hr><p>${t("keep")}</p><button id="cp">${t("copy")}</button> <a class="btn pri" href="${esc(mine)}">${t("open")}</a></div>`;
+      $("#app").innerHTML = `<div class="card narrow"><h3>${t("ok")}</h3>${result.joined ? "" : partnerBox(result.joinCode, result.token.slice(0, 8))}${chatBox(result.token, result.joined)}<hr><p>${t("keep")}</p><button id="cp">${t("copy")}</button> <a class="btn pri" href="${esc(mine)}">${t("open")}</a></div>`;
       bindShare();
       on("#cp", "click", (b) => copy(b, mine));
       return;
@@ -145,7 +145,7 @@ function meDraw() {
   const m = mine, state = m.partner ? t(m.status) : t("waitP");
   document.body.classList.add("me"); // participant view: compact details on top, chat fills the screen
   const bye = lang === "ar" ? "خروج" : "Sign out";
-  $("#app").innerHTML = `<div class="narrow">${changed ? `<div class="card" role="status"><b>${t("changed")}</b></div>` : ""}<div class="card mecard"><div class="metop"><div><h3 dir="auto">${esc(m.name)}</h3><div class="mute"><bdi>${pid(m)}</bdi> · ${t("team")} <bdi>${esc(m.leader)}</bdi></div></div><div class="mebtns"><button id="editme">${lang === "ar" ? "تعديل بياناتي" : "Edit my details"}</button><button id="leave">${bye}</button></div></div><div class="chips"><span>${state}</span>${m.partner ? `<span>${t("yourPartner")}: <bdi>${esc(m.partner.name)}</bdi> · <bdi>${pid(m.partner)}</bdi></span>` : ""}</div>${m.partner ? "" : `<hr>${partnerBox(m.joinCode, m.ref)}<p class="mute">${lang === "ar" ? "لما الليدر يسجلك مع شريك هتكلمه من خلال الشات ده." : "When your leader pairs you with a partner, you will talk with them in this chat."}</p>`}</div></div>`;
+  $("#app").innerHTML = `<div class="narrow">${changed ? `<div class="card" role="status"><b>${t("changed")}</b></div>` : ""}<div class="card mecard"><div class="metop"><div><h3 dir="auto">${esc(m.name)}</h3><div class="mute">${t("team")} <bdi>${esc(m.leader)}</bdi></div></div><div class="mebtns"><button id="editme">${lang === "ar" ? "تعديل بياناتي" : "Edit my details"}</button><button id="leave">${bye}</button></div></div><div class="chips"><span>${state}</span>${m.partner ? `<span>${t("yourPartner")}: <bdi>${esc(m.partner.name)}</bdi></span>` : ""}</div>${m.partner ? "" : `<hr>${partnerBox(m.joinCode, m.ref)}<p class="mute">${lang === "ar" ? "لما الليدر يسجلك مع شريك هتكلمه من خلال الشات ده." : "When your leader pairs you with a partner, you will talk with them in this chat."}</p>`}</div></div>`;
   bindShare();
   on("#editme", "click", editMe);
   on("#leave", "click", () => { try { localStorage.removeItem("conv_account"); } catch (e) {} location.href = "conv-chat.html"; });

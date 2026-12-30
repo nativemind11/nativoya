@@ -133,12 +133,12 @@ router.patch("/me/:token", wrap(async (req) => {
 // ---- account login and chat between the two partners
 const badLogin = createLimiter(8), sending = createLimiter(40);
 router.post("/login", wrap(async (req) => {
-  const m = String(req.body.code || "").toUpperCase().replace(/\s/g, "").match(/^([A-Z0-9]+?)-?([12])$/);
-  const rows = m ? (await pool.query(`SELECT p.token, ${SEAT} FROM conv_people p WHERE p.pair_code=$1`, [m[1]])).rows : [];
-  const hit = rows.find((r) => r.seat === Number(m[2]));
+  const email = String(req.body.email || "").trim().toLowerCase();
+  // the same email can exist in more than one team: the newest registration wins
+  const hit = email ? (await pool.query("SELECT token FROM conv_people WHERE lower(email)=$1 ORDER BY id DESC LIMIT 1", [email])).rows[0] : null;
   if (hit) return { token: hit.token };
   if (badLogin(ipOf(req))) throw fail(429, "Too many tries, wait a minute|محاولات كتير، استنى دقيقة");
-  throw fail(401, "Wrong code|الكود غلط");
+  throw fail(401, "This email is not registered|الإيميل ده مش متسجل");
 }));
 async function chatters(token) {
   const me = (await pool.query("SELECT id, team_id, pair_no FROM conv_people WHERE token=$1", [token])).rows[0];
