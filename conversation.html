@@ -135,6 +135,7 @@ async function joinStart() {
     }
     $("#app").innerHTML = `<form class="card narrow" id="f"><h3>${t("joinTeam")} <bdi>${esc(leader)}</bdi></h3>${fields({}, lang === "ar" ? "الاسم كما كتبته في منصة التسجيل الأساسية بالظبط" : "Your name, exactly as you wrote it on the main registration platform")}<button class="pri wide">${t("register")}</button><p class="mute" style="text-align:center">${lang === "ar" ? "عندك اكونت بالفعل؟" : "Already have an account?"}</p><a class="btn wide" style="display:block;text-align:center" href="conv-chat.html">${lang === "ar" ? "تسجيل الدخول" : "Log in"}</a></form>`;
     const f = $("#f");
+    checkId(f.elements.extId);
     f.onsubmit = (e) => { e.preventDefault(); const b = f.querySelector("button"); b.disabled = true; run(async () => { result = await call("/register", "POST", { ...form(f), team, with: qs.get("with") }); view(); }).finally(() => (b.disabled = false)); };
   });
 }
@@ -162,6 +163,15 @@ async function meLoad() {
   show(meDraw);
 }
 
+// the participant's ID field: the browser blocks the form until it has 24 letters or digits
+function checkId(el, old) {
+  const test = () => {
+    const n = el.value.replace(/[^A-Za-z0-9]/g, "").length, ok = n >= 24 || (old && el.value.trim() === old);
+    el.setCustomValidity(ok ? "" : lang === "ar" ? `الـ ID لازم يكون 24 حرف أو رقم على الأقل (كتبت ${n})` : `The ID needs at least 24 letters or digits (you typed ${n})`);
+  };
+  el.addEventListener("input", test); test();
+}
+
 function editMe() {
   const d = $("#dlg");
   d.innerHTML = `<form><h3>${lang === "ar" ? "تعديل بياناتي" : "Edit my details"}</h3>${fields(mine)}<p id="derr" role="alert" style="color:#c73f2e"></p><button class="pri">${t("save")}</button> <button type="button" id="x">${t("cancel")}</button></form>`;
@@ -171,6 +181,7 @@ function editMe() {
     catch (x) { d.querySelector("#derr").textContent = x.message.split("|")[lang === "ar" ? 1 : 0] || x.message; }
   };
   d.querySelector("#x").onclick = () => d.close();
+  checkId(d.querySelector("[name=extId]"), mine.extId);
   d.showModal();
 }
 

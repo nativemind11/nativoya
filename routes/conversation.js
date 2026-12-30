@@ -70,6 +70,10 @@ function person(body) {
   if (!extId) throw fail(400, "Enter the ID (not ID user)|اكتب الـ ID (ليس ID user)");
   return { name, email, gender: body.gender, extId };
 }
+// participants must give an ID of at least 24 letters or digits
+function longId(extId) {
+  if (extId.replace(/[^A-Za-z0-9]/g, "").length < 24) throw fail(400, "The ID must be at least 24 letters or digits|الـ ID لازم يكون 24 حرف أو رقم على الأقل");
+}
 const insert = (db, team, p, pair) => db.query(
   "INSERT INTO conv_people (team_id,name,gender,email,pair_no,ext_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, token",
   [team, p.name, p.gender, p.email, pair, p.extId]);
@@ -82,7 +86,9 @@ async function teamByJoin(code) {
 router.get("/join/:code", wrap(async (req) => ({ leader: (await teamByJoin(req.params.code)).leader_name })));
 router.post("/register", wrap(async (req) => {
   if (signup(ipOf(req))) throw fail(429, "Too many tries, wait a minute|محاولات كتير، استنى دقيقة");
-  const b = req.body || {}, p = person(b), team = await teamByJoin(b.team);
+  const b = req.body || {}, p = person(b);
+  longId(p.extId);
+  const team = await teamByJoin(b.team);
   const ref = String(b.with || "").slice(0, 8);
   return inTeam(team.id, async (db) => {
     const other = ref.length === 8 ? (await db.query(
@@ -117,6 +123,8 @@ router.get("/me/:token", wrap(async (req) => {
 // a participant edits their own details
 router.patch("/me/:token", wrap(async (req) => {
   const p = person(req.body);
+  const cur = (await pool.query("SELECT ext_id FROM conv_people WHERE token=$1", [req.params.token])).rows[0];
+  if (cur && p.extId !== cur.ext_id) longId(p.extId); // an older short ID may stay until it is changed
   const r = await pool.query("UPDATE conv_people SET name=$1, gender=$2, email=$3, ext_id=$4 WHERE token=$5", [p.name, p.gender, p.email, p.extId, req.params.token]);
   if (!r.rowCount) throw fail(404, "Account not found|الحساب مش موجود");
   return { ok: true };
