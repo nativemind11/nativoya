@@ -163,11 +163,11 @@ router.post("/login", wrap(async (req) => {
 async function chatters(token) {
   const me = (await pool.query("SELECT id, team_id, pair_no FROM conv_people WHERE token=$1", [token])).rows[0];
   if (!me) throw fail(404, "Account not found|الحساب مش موجود");
-  const other = me.pair_no ? (await pool.query("SELECT id FROM conv_people WHERE team_id=$1 AND pair_no=$2 AND id<>$3", [me.team_id, me.pair_no, me.id])).rows[0] : null;
-  return { me: me.id, other: other ? other.id : null };
+  const other = me.pair_no ? (await pool.query("SELECT id, phone FROM conv_people WHERE team_id=$1 AND pair_no=$2 AND id<>$3", [me.team_id, me.pair_no, me.id])).rows[0] : null;
+  return { me: me.id, other: other ? other.id : null, otherPhone: other ? other.phone : null };
 }
 router.get("/chat/:token", wrap(async (req) => {
-  const { me, other } = await chatters(req.params.token);
+  const { me, other, otherPhone } = await chatters(req.params.token);
   if (!other) return { messages: [], readUpTo: 0 };
   await pool.query("UPDATE conv_messages SET read_at=now() WHERE sender=$1 AND receiver=$2 AND read_at IS NULL", [other, me]);
   const after = Number(req.query.after) || 0;
@@ -175,7 +175,8 @@ router.get("/chat/:token", wrap(async (req) => {
     `SELECT * FROM (SELECT id::int AS id, sender=$1 AS mine, body, created_at AS at FROM conv_messages
      WHERE ((sender=$1 AND receiver=$2) OR (sender=$2 AND receiver=$1)) AND id>$3 ORDER BY id ${after ? "ASC" : "DESC"} LIMIT 200) m ORDER BY id`, [me, other, after])).rows;
   const read = (await pool.query("SELECT COALESCE(MAX(id),0)::int AS n FROM conv_messages WHERE sender=$1 AND receiver=$2 AND read_at IS NOT NULL", [me, other])).rows[0].n;
-  return { messages: rows, readUpTo: read };
+  // partnerPhone is shown by the chat page as the fixed first message (not stored in conv_messages)
+  return { messages: rows, readUpTo: read, partnerPhone: otherPhone || null };
 }));
 router.post("/chat/:token", wrap(async (req) => {
   const body = String(req.body.text || "").trim().slice(0, 1000);
