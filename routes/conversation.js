@@ -17,7 +17,7 @@ const wrap = (fn) => async (req, res) => {
   res.set("Cache-Control", "no-store");
   try { res.json(await fn(req)); } catch (err) {
     if (err.status) return res.status(err.status).json({ error: err.message });
-    if (err.code === "23505") return res.status(409).json({ error: "This email is already registered in the team|الإيميل ده متسجل قبل كده في الفريق" });
+    if (err.code === "23505") return res.status(409).json({ error: "This email or WhatsApp number is already registered in the team|الإيميل أو رقم الواتساب ده متسجل قبل كده في الفريق" });
     console.error(err);
     res.status(500).json({ error: "Something went wrong, try again|حصل خطأ، حاول تاني" });
   }
@@ -59,6 +59,13 @@ const pairNumbers = async (team) => new Map((await pool.query(
 
 const SEAT = `(CASE WHEN EXISTS (SELECT 1 FROM conv_people x WHERE x.team_id=p.team_id AND x.pair_no=p.pair_no AND x.id<p.id) THEN 2 ELSE 1 END) AS seat`;
 
+// digits only, with the country code; a local Egyptian mobile (01xxxxxxxxx) gets 20 in front
+function normPhone(value) {
+  let n = String(value || "").replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660).replace(/\D/g, "").replace(/^00/, "");
+  if (/^01\d{9}$/.test(n)) n = "2" + n;
+  return /^[1-9]\d{7,14}$/.test(n) ? n : null;
+}
+function needPhone(p) { if (!p.phone) throw fail(400, "Enter your WhatsApp number|اكتب رقم الواتساب"); }
 function person(body) {
   const name = cleanText(body.name, 60);
   const email = String(body.email || "").trim().toLowerCase()
@@ -69,15 +76,17 @@ function person(body) {
   if (!email) throw fail(400, "Enter your email|اكتب الإيميل");
   if ((email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw fail(400, "Email is not valid|الإيميل مش صحيح");
   if (!extId) throw fail(400, "Enter the ID (not ID user)|اكتب الـ ID (ليس ID user)");
-  return { name, email, gender: body.gender, extId };
+  const phone = normPhone(body.phone);
+  if (String(body.phone || "").trim() && !phone) throw fail(400, "WhatsApp number is not valid|رقم الواتساب مش صحيح");
+  return { name, email, gender: body.gender, extId, phone };
 }
 // participants must give an ID of at least 24 letters or digits
 function longId(extId) {
   if (extId.replace(/[^A-Za-z0-9]/g, "").length < 24) throw fail(400, "The ID must be at least 24 letters or digits|الـ ID لازم يكون 24 حرف أو رقم على الأقل");
 }
 const insert = (db, team, p, pair) => db.query(
-  "INSERT INTO conv_people (team_id,name,gender,email,pair_no,ext_id) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id, token",
-  [team, p.name, p.gender, p.email, pair, p.extId]);
+  "INSERT INTO conv_people (team_id,name,gender,email,pair_no,ext_id,phone) VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, token",
+  [team, p.name, p.gender, p.email, pair, p.extId, p.phone]);
 
 async function teamByJoin(code) {
   const r = await pool.query("SELECT id, leader_name, join_code FROM conv_teams WHERE join_code=$1", [String(code || "").toUpperCase()]);
@@ -89,6 +98,7 @@ router.post("/register", wrap(async (req) => {
   if (signup(ipOf(req))) throw fail(429, "Too many tries, wait a minute|محاولات كتير، استنى دقيقة");
   const b = req.body || {}, p = person(b);
   longId(p.extId);
+  needPhone(p);
   const team = await teamByJoin(b.team);
   const ref = String(b.with || "").slice(0, 8);
   return inTeam(team.id, async (db) => {
@@ -112,7 +122,7 @@ router.post("/register", wrap(async (req) => {
 // A person follows their own status with their private token. Partner: name and gender only.
 router.get("/me/:token", wrap(async (req) => {
   const r = await pool.query(
-    `SELECT p.id, p.team_id, p.name, p.gender, p.email, p.ext_id AS "extId", p.pair_no, p.pair_code AS "pairCode", p.status, t.leader_name AS leader, t.join_code AS "joinCode", left(p.token,8) AS ref, ${SEAT}
+    `SELECT p.id, p.team_id, p.name, p.gender, p.email, p.phone, p.ext_id AS "extId", p.pair_no, p.pair_code AS "pairCode", p.status, t.leader_name AS leader, t.join_code AS "joinCode", left(p.token,8) AS ref, ${SEAT}
      FROM conv_people p JOIN conv_teams t ON t.id=p.team_id WHERE p.token=$1`, [req.params.token]);
   if (!r.rows.length) throw fail(404, "Registration not found. Contact your leader|التسجيل ده مش موجود (ممكن يكون اتمسح). كلم الليدر");
   const { id, team_id, pair_no, ...me } = r.rows[0];
@@ -126,7 +136,8 @@ router.patch("/me/:token", wrap(async (req) => {
   const p = person(req.body);
   const cur = (await pool.query("SELECT ext_id FROM conv_people WHERE token=$1", [req.params.token])).rows[0];
   if (cur && p.extId !== cur.ext_id) longId(p.extId); // an older short ID may stay until it is changed
-  const r = await pool.query("UPDATE conv_people SET name=$1, gender=$2, email=$3, ext_id=$4 WHERE token=$5", [p.name, p.gender, p.email, p.extId, req.params.token]);
+  needPhone(p);
+  const r = await pool.query("UPDATE conv_people SET name=$1, gender=$2, email=$3, ext_id=$4, phone=$6 WHERE token=$5", [p.name, p.gender, p.email, p.extId, req.params.token, p.phone]);
   if (!r.rowCount) throw fail(404, "Account not found|الحساب مش موجود");
   return { ok: true };
 }));
@@ -134,12 +145,13 @@ router.patch("/me/:token", wrap(async (req) => {
 // ---- account login and chat between the two partners
 const badLogin = createLimiter(8), sending = createLimiter(40);
 router.post("/login", wrap(async (req) => {
-  const email = String(req.body.email || "").trim().toLowerCase();
-  // the same email can exist in more than one team: the newest registration wins
-  const hit = email ? (await pool.query("SELECT token FROM conv_people WHERE lower(email)=$1 ORDER BY id DESC LIMIT 1", [email])).rows[0] : null;
+  const typed = String(req.body.login || "").trim().toLowerCase(), phone = normPhone(typed);
+  // sign in with the WhatsApp number; people registered before it existed use their email until they add one
+  const [where, value] = typed.includes("@") ? ["phone IS NULL AND lower(email)=$1", typed] : ["phone=$1", phone];
+  const hit = value ? (await pool.query(`SELECT token FROM conv_people WHERE ${where} ORDER BY id DESC LIMIT 1`, [value])).rows[0] : null;
   if (hit) return { token: hit.token };
   if (badLogin(ipOf(req))) throw fail(429, "Too many tries, wait a minute|محاولات كتير، استنى دقيقة");
-  throw fail(401, "This email is not registered|الإيميل ده مش متسجل");
+  throw fail(401, "This number is not registered|الرقم ده مش متسجل");
 }));
 async function chatters(token) {
   const me = (await pool.query("SELECT id, team_id, pair_no FROM conv_people WHERE token=$1", [token])).rows[0];
@@ -193,7 +205,7 @@ router.get("/data", wrap(async (req) => {
     `SELECT t.id, t.leader_name AS leader, t.join_code AS "joinCode"${req.who.admin ? ', t.leader_code AS "leaderCode"' : ""}
      FROM conv_teams t ${where[0]} ORDER BY t.id`, where[1])).rows;
   const people = (await pool.query(
-    `SELECT p.token AS id, p.team_id AS "teamId", p.name, p.gender, p.email, p.ext_id AS "extId", p.pair_no AS pair, p.pair_code AS "pairCode", p.status, p.token, ${SEAT},
+    `SELECT p.token AS id, p.team_id AS "teamId", p.name, p.gender, p.email, p.phone, p.ext_id AS "extId", p.pair_no AS pair, p.pair_code AS "pairCode", p.status, p.token, ${SEAT},
        to_char(p.created_at AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') AS day, to_char(p.exported_at AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') AS exported
      FROM conv_people p JOIN conv_teams t ON t.id=p.team_id ${where[0]} ORDER BY p.team_id, p.pair_no NULLS LAST, p.id`, where[1])).rows;
   const nums = await pairNumbers(req.who.admin ? null : req.who.team);
@@ -260,8 +272,8 @@ router.delete("/people/:id", wrap(async (req) => {
 // Admin and leader: edit a person (a leader only inside their own team).
 router.patch("/people/:id", wrap(async (req) => {
   const p = person(req.body);
-  await pool.query("UPDATE conv_people SET name=$1, gender=$2, email=$3, ext_id=$6 WHERE token=$4 AND ($5::int IS NULL OR team_id=$5)",
-    [p.name, p.gender, p.email, req.params.id, req.who.admin ? null : req.who.team, p.extId]);
+  await pool.query("UPDATE conv_people SET name=$1, gender=$2, email=$3, ext_id=$6, phone=COALESCE($7, phone) WHERE token=$4 AND ($5::int IS NULL OR team_id=$5)",
+    [p.name, p.gender, p.email, req.params.id, req.who.admin ? null : req.who.team, p.extId, p.phone]);
   return { ok: true };
 }));
 // Admin: rename a leader, or replace a leaked leader code.
@@ -288,21 +300,21 @@ router.get("/export", async (req, res) => {
     const S = { new: [L("Not started", "لسه مبدأوش"), "FFFFE8B0"], recording: [L("Recording", "بيسجلوا"), "FFBFD7FF"], done: [L("Done", "خلصوا"), "FFBDEBCB"] };
     const nums = await pairNumbers(only);
     for (const [i, t] of teams.entries()) {
-      const found = (await pool.query(`SELECT p.id, bool_and(p.exported_at IS NOT NULL) OVER (PARTITION BY p.pair_no) AS old, to_char(MAX(p.exported_at) OVER (PARTITION BY p.pair_no) AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') AS xday, p.name, p.gender, p.email, p.ext_id, p.pair_no, p.pair_code, p.status, ${SEAT}, COUNT(*) OVER (PARTITION BY p.pair_no)::int AS size FROM conv_people p WHERE p.team_id=$1 ORDER BY p.pair_no, p.id`, [t.id])).rows;
+      const found = (await pool.query(`SELECT p.id, bool_and(p.exported_at IS NOT NULL) OVER (PARTITION BY p.pair_no) AS old, to_char(MAX(p.exported_at) OVER (PARTITION BY p.pair_no) AT TIME ZONE 'Africa/Cairo','YYYY-MM-DD') AS xday, p.name, p.gender, p.email, p.phone, p.ext_id, p.pair_no, p.pair_code, p.status, ${SEAT}, COUNT(*) OVER (PARTITION BY p.pair_no)::int AS size FROM conv_people p WHERE p.team_id=$1 ORDER BY p.pair_no, p.id`, [t.id])).rows;
       const rows = found.filter((p) => p.size === 2 && p.pair_no !== null && (scope !== "new" || !p.old) && (scope !== "old" || p.old) && (!day || (p.old && p.xday === day)));
       sent.push(...rows.map((p) => p.id));
       const numOf = (p) => nums.get(t.id + ":" + p.pair_no);
       rows.sort((a, b) => numOf(a) - numOf(b) || a.seat - b.seat);
       const ws = wb.addWorksheet(`${i + 1} ${t.leader_name}`.replace(/[\\/*?:[\]]/g, " ").slice(0, 31), { views: [{ state: "frozen", ySplit: 2, rightToLeft: ar }] });
-      ws.columns = [12, 12, 30, 24, 12, 34, 18].map((width) => ({ width }));
+      ws.columns = [12, 12, 30, 24, 12, 34, 18, 20].map((width) => ({ width }));
       ws.addRow([L(`Team ${t.leader_name}: ${rows.length / 2} pairs`, `فريق ${t.leader_name}: ${rows.length / 2} ثنائي`)]);
-      ws.mergeCells("A1:G1");
-      ws.addRow([L("Pair", "الثنائي"), L("Code", "الكود"), L("Username", "اليوزر نيم"), L("ID (not ID user)", "ID (ليس ID user)"), L("Gender", "النوع"), L("Email", "الإيميل"), L("Status", "الحالة")]);
+      ws.mergeCells("A1:H1");
+      ws.addRow([L("Pair", "الثنائي"), L("Code", "الكود"), L("Username", "اليوزر نيم"), L("ID (not ID user)", "ID (ليس ID user)"), L("Gender", "النوع"), L("Email", "الإيميل"), L("Status", "الحالة"), L("WhatsApp", "رقم الواتساب")]);
       let band = 0, last;
       for (const p of rows) {
         if (p.pair_no !== last) band++;
         last = p.pair_no;
-        const row = ws.addRow([numOf(p) || "-", p.pair_code ? `${p.pair_code}-${p.seat}` : "-", p.name, p.ext_id || "-", G[p.gender], p.email || "-", p.size === 2 ? S[p.status][0] : L("No partner", "من غير شريك")]);
+        const row = ws.addRow([numOf(p) || "-", p.pair_code ? `${p.pair_code}-${p.seat}` : "-", p.name, p.ext_id || "-", G[p.gender], p.email || "-", p.size === 2 ? S[p.status][0] : L("No partner", "من غير شريك"), p.phone || "-"]);
         row.eachCell((c, n) => { c.fill = fill(n === 7 ? (p.size === 2 ? S[p.status][1] : "FFFFD0C7") : band % 2 ? "FFFFFFFF" : "FFEEF0FB"); });
       }
       ws.eachRow((row, n) => {

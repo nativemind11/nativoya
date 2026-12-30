@@ -42,8 +42,8 @@ textarea{resize:none;height:48px;box-shadow:0 1px 2px #0002}
 <main>
 <button id="lang" type="button"></button>
 <form id="login" hidden><div class="logo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H9l-5 4V5a1 1 0 0 1 0-1z"/></svg></div><h2 data-t="signin"></h2>
-<label><span data-t="email"></span><input name="email" type="email" required dir="ltr" autocomplete="email" placeholder="name@example.com"></label>
-<button data-t="enter"></button></form>
+<label><span data-t="phone"></span><input name="login" required dir="ltr" autocomplete="tel" placeholder="+20 10 1234 5678"></label>
+<button data-t="enter"></button><small data-t="old"></small></form>
 <div id="app" hidden>
 <header><span class="av" id="av"></span><div><b id="partner" dir="auto"></b><small id="lead"></small><small id="me"></small></div><button id="lang2" type="button"></button><button id="out" data-t="out"></button></header>
 <div id="list" dir="ltr" aria-live="polite"></div>
@@ -53,7 +53,7 @@ textarea{resize:none;height:48px;box-shadow:0 1px 2px #0002}
 </main>
 <script>
 const API = "https://nativoya.vercel.app/api/conv", $ = (s) => document.querySelector(s);
-const W = { leader:["Team leader","التيم ليدر"], title:["My account","حسابي"], signin:["Sign in","تسجيل الدخول"], email:["Your email","الإيميل بتاعك"], enter:["Sign in","دخول"], out:["Sign out","خروج"], msg:["Write a message","اكتب رسالة"], send:["Send","إرسال"], waiting:["Waiting for a partner","مستني شريك"], hello:["Say hello 👋","ابدأ الكلام 👋"], offline:["Cannot reach the server","مفيش اتصال بالسيرفر"] };
+const W = { leader:["Team leader","التيم ليدر"], title:["My account","حسابي"], signin:["Sign in","تسجيل الدخول"], phone:["Your WhatsApp number","رقم الواتساب بتاعك"], old:["Registered before and never added a number? Type your email.","مسجل من قبل ومضفتش رقم؟ اكتب إيميلك."], enter:["Sign in","دخول"], out:["Sign out","خروج"], msg:["Write a message","اكتب رسالة"], send:["Send","إرسال"], waiting:["Waiting for a partner","مستني شريك"], hello:["Say hello 👋","ابدأ الكلام 👋"], offline:["Cannot reach the server","مفيش اتصال بالسيرفر"] };
 let lang = "en";
 try { lang = localStorage.getItem("conv_lang") || "en"; } catch (e) {}
 const t = (k) => W[k][lang === "ar" ? 1 : 0], locale = () => (lang === "ar" ? "ar-EG" : "en-GB");
