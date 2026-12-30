@@ -80,7 +80,7 @@ async function call(path, body) {
   return j;
 }
 function add(cls, text) { const d = document.createElement("div"); d.dir = "auto"; d.className = cls; d.textContent = text; if (cls.startsWith("m")) d.dir = "ltr"; $("#list").append(d); return d; }
-function screen() { document.querySelector("main").classList.toggle("in", !!token); $("#login").hidden = !!token; $("#app").hidden = !token; }
+function screen() { document.querySelector("main").classList.toggle("in", !!token); $("#login").hidden = !!token; $("#app").hidden = !token || !embed; }
 function signOut() { keep(""); last = 0; lastDay = ""; partner = ""; $("#list").textContent = ""; screen(); }
 async function refresh() {
   if (!token || busy) return;
@@ -88,6 +88,8 @@ async function refresh() {
   const used = token;
   try {
     const m = await call("/me/" + used);
+    // signing in with a code opens the person's full page (status, partner, invite link, chat)
+    if (!embed) { location.replace("conversation.html?me=" + encodeURIComponent(used)); return; }
     const name = m.partner ? m.partner.name : "";
     if (name !== partner) { partner = name; last = 0; lastDay = ""; $("#list").textContent = ""; }
     $("#partner").textContent = name || t("waiting");
