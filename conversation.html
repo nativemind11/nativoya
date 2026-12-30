@@ -37,7 +37,7 @@ button,.btn{font:600 .95rem Outfit,Cairo,sans-serif;padding:9px 16px;border-radi
 #chatframe{display:block;width:100%;height:65vh;border:1px solid var(--line);border-radius:18px}#chatframe[hidden]{display:none}
 body.me .hero{display:none}body.me main{display:flex;flex-direction:column;min-height:100dvh;padding-top:10px;padding-bottom:10px}
 body.me header{margin-bottom:8px}body.me #chatframe{flex:1;height:auto;min-height:460px;margin-inline:auto}
-.mecard{padding:14px 16px;margin-bottom:10px}.metop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.metop h3{margin:0}.metop button{flex:none;padding:6px 14px;font-size:.85rem}
+.mecard{padding:14px 16px;margin-bottom:10px}.metop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.metop h3{margin:0}.mebtns{display:flex;flex-direction:column;gap:6px}.metop button{flex:none;padding:6px 14px;font-size:.85rem}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips span{border:1px solid var(--line);border-radius:20px;padding:3px 12px;font-size:.85rem;font-weight:600}
 .sec>summary{padding:0;background:none!important}.sec>summary h3{margin:0;flex:1}.sec>summary::after{content:"▾";font-size:1.3rem;color:var(--main)}.sec[open]>summary::after{content:"▴"}.sec[open]>summary{margin-bottom:14px}.inner.sec{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}table{width:100%;border-collapse:collapse;white-space:nowrap}th{background:var(--main);color:#fff}th,td{padding:10px;text-align:center;border-bottom:1px solid var(--line)}
 tbody:nth-of-type(even){background:var(--bg)}tbody{border-bottom:3px solid var(--line)}td select{min-width:130px;margin:0}td input{width:20px;height:20px;margin:0}
@@ -133,7 +133,7 @@ async function joinStart() {
       on("#cp", "click", (b) => copy(b, mine));
       return;
     }
-    $("#app").innerHTML = `<form class="card narrow" id="f"><h3>${t("joinTeam")} <bdi>${esc(leader)}</bdi></h3>${fields({}, lang === "ar" ? "الاسم كما كتبته في منصة التسجيل الأساسية بالظبط" : "Your name, exactly as you wrote it on the main registration platform")}<button class="pri wide">${t("register")}</button></form>`;
+    $("#app").innerHTML = `<form class="card narrow" id="f"><h3>${t("joinTeam")} <bdi>${esc(leader)}</bdi></h3>${fields({}, lang === "ar" ? "الاسم كما كتبته في منصة التسجيل الأساسية بالظبط" : "Your name, exactly as you wrote it on the main registration platform")}<button class="pri wide">${t("register")}</button><p class="mute" style="text-align:center">${lang === "ar" ? "عندك اكونت بالفعل؟" : "Already have an account?"}</p><a class="btn wide" style="display:block;text-align:center" href="conv-chat.html">${lang === "ar" ? "تسجيل الدخول" : "Log in"}</a></form>`;
     const f = $("#f");
     f.onsubmit = (e) => { e.preventDefault(); const b = f.querySelector("button"); b.disabled = true; run(async () => { result = await call("/register", "POST", { ...form(f), team, with: qs.get("with") }); view(); }).finally(() => (b.disabled = false)); };
   });
@@ -144,8 +144,9 @@ function meDraw() {
   const m = mine, state = m.partner ? t(m.status) : t("waitP");
   document.body.classList.add("me"); // participant view: compact details on top, chat fills the screen
   const bye = lang === "ar" ? "خروج" : "Sign out";
-  $("#app").innerHTML = `<div class="narrow">${changed ? `<div class="card" role="status"><b>${t("changed")}</b></div>` : ""}<div class="card mecard"><div class="metop"><div><h3 dir="auto">${esc(m.name)}</h3><div class="mute"><bdi>${pid(m)}</bdi> · ${t("team")} <bdi>${esc(m.leader)}</bdi></div></div><button id="leave">${bye}</button></div><div class="chips"><span>${state}</span>${m.partner ? `<span>${t("yourPartner")}: <bdi>${esc(m.partner.name)}</bdi> · <bdi>${pid(m.partner)}</bdi></span>` : ""}</div>${m.partner ? "" : `<hr>${partnerBox(m.joinCode, m.ref)}<p class="mute">${lang === "ar" ? "لما الليدر يسجلك مع شريك هتكلمه من خلال الشات ده." : "When your leader pairs you with a partner, you will talk with them in this chat."}</p>`}</div></div>`;
+  $("#app").innerHTML = `<div class="narrow">${changed ? `<div class="card" role="status"><b>${t("changed")}</b></div>` : ""}<div class="card mecard"><div class="metop"><div><h3 dir="auto">${esc(m.name)}</h3><div class="mute"><bdi>${pid(m)}</bdi> · ${t("team")} <bdi>${esc(m.leader)}</bdi></div></div><div class="mebtns"><button id="editme">${lang === "ar" ? "تعديل بياناتي" : "Edit my details"}</button><button id="leave">${bye}</button></div></div><div class="chips"><span>${state}</span>${m.partner ? `<span>${t("yourPartner")}: <bdi>${esc(m.partner.name)}</bdi> · <bdi>${pid(m.partner)}</bdi></span>` : ""}</div>${m.partner ? "" : `<hr>${partnerBox(m.joinCode, m.ref)}<p class="mute">${lang === "ar" ? "لما الليدر يسجلك مع شريك هتكلمه من خلال الشات ده." : "When your leader pairs you with a partner, you will talk with them in this chat."}</p>`}</div></div>`;
   bindShare();
+  on("#editme", "click", editMe);
   on("#leave", "click", () => { try { localStorage.removeItem("conv_account"); } catch (e) {} location.href = "conv-chat.html"; });
   // the chat lives outside #app, so the page refresh never reloads it (only a language change does)
   const frame = $("#chatframe"), src = `conv-chat.html?embed=1&l=${lang}#${encodeURIComponent(me)}`;
@@ -159,6 +160,18 @@ async function meLoad() {
   if (before && before !== now) changed = true;
   store("conv_me_" + me, now);
   show(meDraw);
+}
+
+function editMe() {
+  const d = $("#dlg");
+  d.innerHTML = `<form><h3>${lang === "ar" ? "تعديل بياناتي" : "Edit my details"}</h3>${fields(mine)}<p id="derr" role="alert" style="color:#c73f2e"></p><button class="pri">${t("save")}</button> <button type="button" id="x">${t("cancel")}</button></form>`;
+  d.querySelector("form").onsubmit = async (e) => {
+    e.preventDefault();
+    try { await call("/me/" + encodeURIComponent(me), "PATCH", form(e.target)); d.close(); await meLoad(); }
+    catch (x) { d.querySelector("#derr").textContent = x.message.split("|")[lang === "ar" ? 1 : 0] || x.message; }
+  };
+  d.querySelector("#x").onclick = () => d.close();
+  d.showModal();
 }
 
 function loginDraw() {

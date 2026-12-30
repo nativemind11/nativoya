@@ -105,13 +105,21 @@ router.post("/register", wrap(async (req) => {
 // A person follows their own status with their private token. Partner: name and gender only.
 router.get("/me/:token", wrap(async (req) => {
   const r = await pool.query(
-    `SELECT p.id, p.team_id, p.name, p.pair_no, p.pair_code AS "pairCode", p.status, t.leader_name AS leader, t.join_code AS "joinCode", left(p.token,8) AS ref, ${SEAT}
+    `SELECT p.id, p.team_id, p.name, p.gender, p.email, p.ext_id AS "extId", p.pair_no, p.pair_code AS "pairCode", p.status, t.leader_name AS leader, t.join_code AS "joinCode", left(p.token,8) AS ref, ${SEAT}
      FROM conv_people p JOIN conv_teams t ON t.id=p.team_id WHERE p.token=$1`, [req.params.token]);
   if (!r.rows.length) throw fail(404, "Registration not found. Contact your leader|التسجيل ده مش موجود (ممكن يكون اتمسح). كلم الليدر");
   const { id, team_id, pair_no, ...me } = r.rows[0];
   const partner = pair_no ? (await pool.query(
     `SELECT p.name, p.gender, p.pair_code AS "pairCode", ${SEAT} FROM conv_people p WHERE p.team_id=$1 AND p.pair_no=$2 AND p.id<>$3`, [team_id, pair_no, id])).rows[0] : null;
   return { ...me, partner: partner || null };
+}));
+
+// a participant edits their own details
+router.patch("/me/:token", wrap(async (req) => {
+  const p = person(req.body);
+  const r = await pool.query("UPDATE conv_people SET name=$1, gender=$2, email=$3, ext_id=$4 WHERE token=$5", [p.name, p.gender, p.email, p.extId, req.params.token]);
+  if (!r.rowCount) throw fail(404, "Account not found|الحساب مش موجود");
+  return { ok: true };
 }));
 
 // ---- account login and chat between the two partners
