@@ -63,7 +63,8 @@ function person(body) {
   const name = cleanText(body.name, 60);
   const email = String(body.email || "").trim().toLowerCase()
   const extId = cleanText(body.extId, 60);
-  if (!/^[A-Za-z][A-Za-z .'-]{1,59}$/.test(name)) throw fail(400, "Write the name in English|اكتب الاسم بالإنجليزي");
+  // the name field holds the username from the main platform: digits and symbols are fine
+  if (!/^[^<>]{2,60}$/.test(name)) throw fail(400, "Write your username|اكتب اليوزر نيم");
   if (!["male", "female"].includes(body.gender)) throw fail(400, "Choose a gender|اختار النوع");
   if (!email) throw fail(400, "Enter your email|اكتب الإيميل");
   if ((email.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) throw fail(400, "Email is not valid|الإيميل مش صحيح");
@@ -296,7 +297,7 @@ router.get("/export", async (req, res) => {
       ws.columns = [12, 12, 30, 24, 12, 34, 18].map((width) => ({ width }));
       ws.addRow([L(`Team ${t.leader_name}: ${rows.length / 2} pairs`, `فريق ${t.leader_name}: ${rows.length / 2} ثنائي`)]);
       ws.mergeCells("A1:G1");
-      ws.addRow([L("Pair", "الثنائي"), L("Code", "الكود"), L("Name", "الاسم"), L("ID (not ID user)", "ID (ليس ID user)"), L("Gender", "النوع"), L("Email", "الإيميل"), L("Status", "الحالة")]);
+      ws.addRow([L("Pair", "الثنائي"), L("Code", "الكود"), L("Username", "اليوزر نيم"), L("ID (not ID user)", "ID (ليس ID user)"), L("Gender", "النوع"), L("Email", "الإيميل"), L("Status", "الحالة")]);
       let band = 0, last;
       for (const p of rows) {
         if (p.pair_no !== last) band++;
