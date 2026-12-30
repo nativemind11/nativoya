@@ -61,6 +61,10 @@ summary{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointe
 .num{min-width:34px;color:var(--mute)}.names{flex:1;min-width:0;display:grid;grid-template-columns:1fr 1fr;column-gap:16px;font-weight:600}.names bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .st{flex:none;width:96px;text-align:center;font-size:.8rem;font-weight:600;border:1px solid;border-radius:8px;padding:2px 8px}details .pairhead{justify-content:space-between;background:none;border-top:1px solid var(--line)}#more{margin-top:10px}.st.s-new{border-color:#e0a100}.st.s-recording{border-color:#4c8dff}.st.s-done{border-color:#22a860}
 @media (max-width:700px){summary{padding:10px;gap:8px}.names{grid-template-columns:1fr}.num{min-width:26px}}
+.fld{margin-bottom:14px}.fld>b{display:block}.combo input[role=combobox]{cursor:pointer}
+.opts{max-height:220px;overflow-y:auto;margin-top:4px;border:1.5px solid var(--line);border-radius:12px;background:var(--card)}
+.opts button{display:flex;gap:10px;width:100%;border:0;border-radius:0;text-align:start;font-weight:400}.opts button span{margin-inline-start:auto;color:var(--mute)}.opts button:hover,.opts button.on{background:var(--main);color:#fff}.opts button.on span,.opts button:hover span{color:#fff}.opts p{margin:0;padding:10px;color:var(--mute)}
+.tel{display:flex;gap:8px;direction:ltr}.tel select{width:132px;flex:none}.tel input{flex:1;min-width:0}
 </style>
 </head>
 <body>
@@ -79,6 +83,7 @@ const $ = (s) => document.querySelector(s), all = (s) => document.querySelectorA
 const store = (k, v, box = localStorage) => { try { if (v === undefined) return box.getItem(k); box.setItem(k, v); } catch (e) {} return null; };
 let lang = store("conv_lang") || "en", theme = store("conv_theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 const t = (k) => W[k][lang === "ar" ? 1 : 0];
+const L = (en, ar) => (lang === "ar" ? ar : en);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => "&#" + c.charCodeAt(0) + ";");
 const pid = (p) => (p.pairCode ? p.pairCode + "-" + p.seat : "-");
 const qs = new URLSearchParams(location.search), team = qs.get("team"), me = qs.get("me");
@@ -97,8 +102,11 @@ function chrome() {
 $("#lang").onclick = () => {
   const typed = [...all("#app input:not([type=radio]):not([type=checkbox])")].map((i) => i.value);
   const picked = [...all("#app input:checked")].map((i) => [i.name, i.value]);
+  const dials = [...all("#app select[name=dial]")].map((s) => s.value);
   lang = lang === "ar" ? "en" : "ar"; store("conv_lang", lang); $("#msg").textContent = ""; chrome(); view();
   all("#app input:not([type=radio]):not([type=checkbox])").forEach((i, n) => (i.value = typed[n] || ""));
+  all("#app select[name=dial]").forEach((s, n) => (s.value = dials[n] || ""));
+  bindCountry($("#app"));
   picked.forEach(([n, v]) => { const i = $(`#app input[name="${n}"][value="${v}"]`); if (i) { i.checked = true; i.dispatchEvent(new Event("change", { bubbles: true })); } });
 };
 $("#theme").onclick = () => { theme = theme === "dark" ? "light" : "dark"; store("conv_theme", theme); chrome(); };
@@ -118,9 +126,92 @@ const copy = (b, text) => navigator.clipboard.writeText(text).then(() => { if (!
 const partnerBox = (joinCode, ref) => { const l = url("team", joinCode) + "&with=" + ref; return `<p>${t("sendHint")}</p><p dir="ltr" style="overflow-wrap:anywhere"><b>${esc(l)}</b></p><a class="btn pri" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(l)}">${t("send")}</a> <button data-share="${esc(l)}">${t("copy")}</button>`; };
 const chatBox = (token, paired) => `<hr><p><b>${paired ? (lang === "ar" ? "ده الشات اللي هتكلم عليه شريكك." : "This is the chat where you will talk with your partner.") : (lang === "ar" ? "لما الليدر يسجلك مع شريك هتكلمه من خلال اللينك ده." : "When your leader pairs you with a partner, you will talk with them through this link.")}</b></p><a class="btn pri" href="conv-chat.html#${encodeURIComponent(token)}">${lang === "ar" ? "افتح الشات" : "Open the chat"}</a><p class="mute">${lang === "ar" ? "اللينك ده خاص بيك، متبعتوش لحد." : "This link is private to you. Do not share it."}</p>`;
 const bindShare = () => on("[data-share]", "click", (b) => copy(b, b.dataset.share));
+// ---- countries: ISO code + dial code; names come from the browser in Arabic and English
+const DIAL = Object.fromEntries(("AF93 AX358 AL355 DZ213 AS1684 AD376 AO244 AI1264 AG1268 AR54 AM374 AW297 AU61 AT43 AZ994 BS1242 BH973 BD880 BB1246 BY375 BE32 BZ501 BJ229 BM1441 BT975 BO591 BQ599 BA387 BW267 BR55 IO246 VG1284 BN673 BG359 BF226 BI257 KH855 CM237 CA1 CV238 KY1345 CF236 TD235 CL56 CN86 CX61 CC61 CO57 KM269 CG242 CD243 CK682 CR506 CI225 HR385 CU53 CW599 CY357 CZ420 DK45 DJ253 DM1767 DO1809 EC593 EG20 SV503 GQ240 ER291 EE372 SZ268 ET251 FK500 FO298 FJ679 FI358 FR33 GF594 PF689 GA241 GM220 GE995 DE49 GH233 GI350 GR30 GL299 GD1473 GP590 GU1671 GT502 GG44 GN224 GW245 GY592 HT509 HN504 HK852 HU36 IS354 IN91 ID62 IR98 IQ964 IE353 IM44 IL972 IT39 JM1876 JP81 JE44 JO962 KZ7 KE254 KI686 XK383 KW965 KG996 LA856 LV371 LB961 LS266 LR231 LY218 LI423 LT370 LU352 MO853 MG261 MW265 MY60 MV960 ML223 MT356 MH692 MQ596 MR222 MU230 YT262 MX52 FM691 MD373 MC377 MN976 ME382 MS1664 MA212 MZ258 MM95 NA264 NR674 NP977 NL31 NC687 NZ64 NI505 NE227 NG234 NU683 NF672 KP850 MK389 MP1670 NO47 OM968 PK92 PW680 PS970 PA507 PG675 PY595 PE51 PH63 PL48 PT351 PR1787 QA974 RE262 RO40 RU7 RW250 BL590 SH290 KN1869 LC1758 MF590 PM508 VC1784 WS685 SM378 ST239 SA966 SN221 RS381 SC248 SL232 SG65 SX1721 SK421 SI386 SB677 SO252 ZA27 KR82 SS211 ES34 LK94 SD249 SR597 SJ47 SE46 CH41 SY963 TW886 TJ992 TZ255 TH66 TL670 TG228 TK690 TO676 TT1868 TN216 TR90 TM993 TC1649 TV688 VI1340 UG256 UA380 AE971 GB44 US1 UY598 UZ998 VU678 VA39 VE58 VN84 WF681 EH212 YE967 ZM260 ZW263").split(" ").map((x) => [x.slice(0, 2), x.slice(2)]));
+const names = {};
+const cname = (c, l = lang) => { if (!c) return ""; try { return (names[l] ||= new Intl.DisplayNames([l], { type: "region" })).of(c); } catch (e) { return c; } };
+const flag = (c) => String.fromCodePoint(...[...c].map((x) => 127397 + x.charCodeAt(0)));
+// ignore hamza / taa marbuta / accents so "امارات" finds "الإمارات"
+const plain = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f\u064b-\u065f]/g, "").replace(/ة/g, "ه").replace(/ى/g, "ي").toLowerCase();
+const sorted = () => Object.keys(DIAL).sort((a, b) => cname(a).localeCompare(cname(b), lang));
+const KEEP0 = ["IT", "SM", "VA", "CI", "CG"]; // the leading 0 is part of the number there
+
+function splitPhone(phone, country) {
+  const n = String(phone || "").replace(/\D/g, "");
+  if (!n) return [country || "", ""];
+  const common = { 1: "US", 7: "RU", 39: "IT", 44: "GB", 61: "AU", 212: "MA", 262: "RE", 358: "FI", 590: "GP", 599: "CW", 47: "NO" };
+  if (DIAL[country] && n.startsWith(DIAL[country])) return [country, n.slice(DIAL[country].length)];
+  for (let len = 4; len; len--) {
+    const d = n.slice(0, len), c = common[d] || Object.keys(DIAL).find((k) => DIAL[k] === d);
+    if (c) return [c, n.slice(len)];
+  }
+  return ["", n];
+}
+function joinPhone(iso, local) {
+  let n = String(local || "").trim().replace(/[٠-٩]/g, (d) => d.charCodeAt(0) - 0x660);
+  const full = /^(\+|00)/.test(n); // typed with the country code already
+  n = n.replace(/\D/g, "");
+  const d = DIAL[iso];
+  if (!n || full || !d) return n;
+  if (n.startsWith(d) && n.length >= d.length + 10) return n; // code typed twice without +
+  return d + (KEEP0.includes(iso) ? n : n.replace(/^0+/, ""));
+}
+
+const countryFields = (p, own) => {
+  const req = own ? "required" : "", [iso, local] = splitPhone(p.phone, p.country), list = sorted();
+  return `<div class="fld combo"><b>${L("Country", "الدولة")}</b><input type="hidden" name="country" value="${esc(p.country)}"><input role="combobox" aria-expanded="false" aria-label="${L("Country", "الدولة")}" autocomplete="off" ${req} ${own ? "data-own" : ""} placeholder="${L("Search for your country", "ابحث عن دولتك")}" value="${esc(cname(p.country))}"><div class="opts" role="listbox" hidden></div></div>
+  <div class="fld"><b>${L("WhatsApp number", "رقم الواتساب")}</b><div class="tel"><select name="dial" ${req} aria-label="${L("Country code", "كود الدولة")}"><option value="">${L("Code", "الكود")}</option>${list.map((c) => `<option value="${c}" ${c === iso ? "selected" : ""}>${flag(c)} +${DIAL[c]} ${c}</option>`).join("")}</select><input name="local" type="tel" inputmode="tel" maxlength="20" ${req} aria-label="${L("WhatsApp number", "رقم الواتساب")}" value="${esc(local)}" placeholder="10 1234 5678"></div></div>`;
+};
+
+// show the chosen country's name again (after redraws, language change or a cancelled search)
+function syncCountry(box) {
+  const [value, input] = box.querySelectorAll("input"), list = box.querySelector(".opts");
+  input.value = cname(value.value);
+  input.setCustomValidity(input.hasAttribute("data-own") && !value.value ? L("Choose your country from the list", "اختار دولتك من القايمة") : "");
+  input.setAttribute("aria-expanded", "false");
+  list.hidden = true;
+}
+function searchCountry(input, typed) {
+  const box = input.closest(".combo"), list = box.querySelector(".opts"), q = plain(typed.trim()).replace(/^\+/, "");
+  const hits = sorted().filter((c) => !q || plain(cname(c, "ar")).includes(q) || plain(cname(c, "en")).includes(q) || DIAL[c].startsWith(q) || c.toLowerCase() === q);
+  list.innerHTML = hits.map((c) => `<button type="button" role="option" tabindex="-1" data-c="${c}">${flag(c)} ${esc(cname(c))}<span dir="ltr">+${DIAL[c]}</span></button>`).join("") || `<p>${L("No results", "مفيش نتايج")}</p>`;
+  list.firstElementChild?.classList.add("on");
+  list.hidden = false; list.scrollTop = 0;
+  input.setAttribute("aria-expanded", "true");
+}
+function pickCountry(box, c) {
+  box.querySelector("[name=country]").value = c;
+  const dial = box.closest("form").querySelector("[name=dial]");
+  dial.value = c; // the dial code follows the country
+  syncCountry(box);
+}
+const isCombo = (el) => el.matches?.("input[role=combobox]");
+const openCombo = (e) => { const el = e.target; if (isCombo(el) && el.closest(".combo").querySelector(".opts").hidden) { el.select(); searchCountry(el, ""); } };
+document.addEventListener("focusin", openCombo);
+document.addEventListener("click", openCombo);
+document.addEventListener("input", (e) => { if (isCombo(e.target)) { e.target.setCustomValidity(L("Choose your country from the list", "اختار دولتك من القايمة")); searchCountry(e.target, e.target.value); } });
+document.addEventListener("focusout", (e) => { if (isCombo(e.target)) syncCountry(e.target.closest(".combo")); });
+document.addEventListener("mousedown", (e) => { if (e.target.closest?.(".opts")) e.preventDefault(); }); // keep focus while scrolling or picking
+document.addEventListener("click", (e) => { const b = e.target.closest?.(".opts [data-c]"); if (b) pickCountry(b.closest(".combo"), b.dataset.c); });
+document.addEventListener("keydown", (e) => {
+  if (!isCombo(e.target)) return;
+  const box = e.target.closest(".combo"), list = box.querySelector(".opts"), now = list.querySelector(".on");
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    if (list.hidden) return searchCountry(e.target, "");
+    const next = e.key === "ArrowDown" ? now?.nextElementSibling : now?.previousElementSibling;
+    if (next) { now.classList.remove("on"); next.classList.add("on"); next.scrollIntoView({ block: "nearest" }); }
+  } else if (e.key === "Enter" && !list.hidden) { e.preventDefault(); if (now?.dataset.c) pickCountry(box, now.dataset.c); }
+  else if (e.key === "Escape" && !list.hidden) { e.preventDefault(); syncCountry(box); }
+});
 const radios = (name, keys, val) => `<div class="seg">${keys.map((k) => `<label><input type="radio" name="${name}" value="${k}" required ${val === k ? "checked" : ""}><span>${t(k)}</span></label>`).join("")}</div>`;
-const fields = (p = {}, nameLabel = t("name"), own = false) => `<label>${nameLabel}<input name="name" required maxlength="60" value="${esc(p.name)}" dir="ltr"></label><label>${t("extId")}<input name="extId" required maxlength="60" value="${esc(p.extId)}" dir="ltr"></label><b>${t("gender")}</b>${radios("gender", ["male", "female"], p.gender)}<label>${t("email")}<input name="email" type="email" required maxlength="120" value="${esc(p.email)}" dir="ltr"></label><label>${lang === "ar" ? "رقم الواتساب (بكود الدولة)" : "WhatsApp number (with country code)"}<input name="phone" type="tel" inputmode="tel" maxlength="20" ${own ? "required" : ""} value="${esc(p.phone)}" dir="ltr" placeholder="+20 10 1234 5678"></label>`;
-const form = (el) => Object.fromEntries(new FormData(el));
+const fields = (p = {}, nameLabel = t("name"), own = false) => `<label>${nameLabel}<input name="name" required maxlength="60" value="${esc(p.name)}" dir="ltr"></label><label>${t("extId")}<input name="extId" required maxlength="60" value="${esc(p.extId)}" dir="ltr"></label><b>${t("gender")}</b>${radios("gender", ["male", "female"], p.gender)}<label>${t("email")}<input name="email" type="email" required maxlength="120" value="${esc(p.email)}" dir="ltr"></label>${countryFields(p, own)}`;
+const form = (el) => {
+  const data = Object.fromEntries(new FormData(el));
+  if ("local" in data) { data.phone = joinPhone(data.dial, data.local); delete data.local; delete data.dial; }
+  return data;
+};
+const bindCountry = (root) => root.querySelectorAll(".combo").forEach(syncCountry);
 
 async function joinStart() {
   const { leader } = await call("/join/" + encodeURIComponent(team));
@@ -136,6 +227,7 @@ async function joinStart() {
     $("#app").innerHTML = `<form class="card narrow" id="f"><h3>${t("joinTeam")} <bdi>${esc(leader)}</bdi></h3>${fields({}, lang === "ar" ? "اليوزر نيم زي ما هو متسجل في منصة التسجيل الأساسية بالظبط" : "Your username, exactly as registered on the main registration platform", true)}<button class="pri wide">${t("register")}</button><p class="mute" style="text-align:center">${lang === "ar" ? "عندك اكونت بالفعل؟" : "Already have an account?"}</p><a class="btn wide" style="display:block;text-align:center" href="conv-chat.html">${lang === "ar" ? "تسجيل الدخول" : "Log in"}</a></form>`;
     const f = $("#f");
     checkId(f.elements.extId);
+    bindCountry(f);
     f.onsubmit = (e) => { e.preventDefault(); const b = f.querySelector("button"); b.disabled = true; run(async () => { result = await call("/register", "POST", { ...form(f), team, with: qs.get("with") }); view(); }).finally(() => (b.disabled = false)); };
   });
 }
@@ -182,6 +274,7 @@ function editMe() {
   };
   d.querySelector("#x").onclick = () => d.close();
   checkId(d.querySelector("[name=extId]"), mine.extId);
+  bindCountry(d);
   d.showModal();
 }
 
@@ -206,7 +299,6 @@ function editPerson(p) {
 }
 
 let q = "", filter = "", limit = 25, day = "", fq = "", fday = "";
-const L = (en, ar) => (lang === "ar" ? ar : en);
 async function download(scope, d = "") {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(await call(`/export?lang=${lang}&scope=${scope}&day=${d}`, "GET", undefined, true));
@@ -229,13 +321,13 @@ function draw() {
   const exportsCard = `<div class="card"><button data-x="all" ${pairs.length ? "" : "disabled"}>${L("Download old + new together", "تحميل القديم والجديد مع بعض")}</button>${table(L("New pairs, not downloaded", "ثنائيات جديدة لسه ماتحملتش"), fresh, "new")}${[...new Set(old.map((n) => latest(n, "exported")))].sort().reverse().map((d) => table(L("Downloaded on ", "اتحملت يوم ") + d, old.filter((n) => latest(n, "exported") === d), "old", d)).join("")}</div>`;
   const svg = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
   const icon = (attr, key, d, cls = "") => `<button class="ico ${cls}" ${attr} title="${t(key)}" aria-label="${t(key)}">${svg(d)}</button>`;
-  const person = (p, pick) => `<div class="person">${pick ? `<input type="checkbox" value="${p.id}" aria-label="${esc(p.name)}">` : ""}<span class="av ${p.gender}" aria-hidden="true">${esc([...String(p.name).trim()][0] || "?").toUpperCase()}</span><div class="info"><div class="nm" dir="auto">${esc(p.name)}</div><div class="meta"><bdi dir="ltr">${pid(p)}</bdi><span>${t(p.gender)}</span>${p.extId ? `<span>${t("extId")}: <bdi dir="ltr">${esc(p.extId)}</bdi></span>` : ""}${p.email ? `<bdi class="mail" dir="ltr">${esc(p.email)}</bdi>` : ""}${p.phone ? `<bdi dir="ltr">+${esc(p.phone)}</bdi>` : ""}</div></div><div class="tools">${icon(`data-edit="${p.id}"`, "edit", "M4 20h4L19 9l-4-4L4 16v4zM13.500 6.500l4 4")}${icon(`data-link="${p.token}"`, "link", "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1")}${icon(`data-del="${p.id}"`, "del", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", "bad")}</div></div>`;
+  const person = (p, pick) => `<div class="person">${pick ? `<input type="checkbox" value="${p.id}" aria-label="${esc(p.name)}">` : ""}<span class="av ${p.gender}" aria-hidden="true">${esc([...String(p.name).trim()][0] || "?").toUpperCase()}</span><div class="info"><div class="nm" dir="auto">${esc(p.name)}</div><div class="meta"><bdi dir="ltr">${pid(p)}</bdi><span>${t(p.gender)}</span>${p.extId ? `<span>${t("extId")}: <bdi dir="ltr">${esc(p.extId)}</bdi></span>` : ""}${p.email ? `<bdi class="mail" dir="ltr">${esc(p.email)}</bdi>` : ""}${p.country ? `<span>${esc(cname(p.country))}</span>` : ""}${p.phone ? `<bdi dir="ltr">+${esc(p.phone)}</bdi>` : ""}</div></div><div class="tools">${icon(`data-edit="${p.id}"`, "edit", "M4 20h4L19 9l-4-4L4 16v4zM13.500 6.500l4 4")}${icon(`data-link="${p.token}"`, "link", "M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1")}${icon(`data-del="${p.id}"`, "del", "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13", "bad")}</div></div>`;
   $("#app").innerHTML = `<div class="row card"><button id="refresh">${t("refresh")}</button><button class="pri" id="xls">${t("xls")}</button><button id="out">${t("out")}</button></div>` +
   (data.admin ? `<div class="card"><h3>${t("leaders")}</h3><form class="row" id="lead"><input name="name" placeholder="${t("leader")}" aria-label="${t("leader")}" required style="max-width:280px"><button class="pri">${t("addLeader")}</button></form><div class="scroll"><table><tr><th>${t("leader")}</th><th>${t("leaderCode")}</th><th>${t("count")}</th><th></th></tr>${data.teams.map((x) => `<tr><td>${esc(x.leader)}</td><td dir="ltr">${x.leaderCode}</td><td>${data.people.filter((p) => p.teamId === x.id).length}</td><td><button class="pri" data-open="${x.id}">${t("open")}</button> <button data-ren="${x.id}">${t("rename")}</button> <button data-new="${x.id}">${t("newCode")}</button> <button class="bad" data-rm="${x.id}">${t("del")}</button></td></tr>`).join("")}</table></div></div>` : "") +
   (!team_ ? `<div class="card">${data.admin ? t("noLead") : ""}</div>` : `<div class="card"><h3>${t("team")} <bdi>${esc(team_.leader)}</bdi></h3><p>${t("regLink")}</p><p dir="ltr" style="overflow-wrap:anywhere"><b>${esc(url("team", team_.joinCode))}</b></p><button class="pri" id="copy">${t("copyReg")}</button></div>
   ${sec("add", t("addP"), `<form id="add">${fields()}<button class="pri">${t("add")}</button></form>`)}
   ${sec("free", `${t("waiting")} (${free.length})`, `<div class="row"><input id="fq" type="search" style="flex:1 1 200px" placeholder="${L("Search by name", "ابحث بالاسم")}" value="${esc(fq)}"><input id="fday" type="date" style="width:auto" aria-label="${L("Registration day", "يوم التسجيل")}" value="${fday}"></div><p></p><div class="list">${free.map((p) => `<div class="box" data-name="${esc(p.name.toLowerCase())}" data-day="${p.day}">${person(p, true)}</div>`).join("")}</div><p></p><button class="pri" id="match">${t("match")}</button>`)}
-  ${sec("pairs", `${t("pairs")} (${pairs.length})`, `<input id="q" type="search" placeholder="${lang === "ar" ? "ابحث بالاسم أو الإيميل أو رقم الثنائي" : "Search name, email or pair number"}" aria-label="${lang === "ar" ? "بحث" : "Search"}" value="${esc(q)}" dir="auto"><label>${L("Registration day", "يوم التسجيل")}<input id="day" type="date" value="${day}"></label><div class="filters">${["", "new", "recording", "done"].map((k) => `<button data-f="${k}">${k ? t(k) : lang === "ar" ? "الكل" : "All"} <span>${pairs.filter((n) => !k || people.find((p) => p.pair === n).status === k).length}</span></button>`).join("")}</div><div class="rows">${pairs.map((n) => { const two = people.filter((p) => p.pair === n), st = two[0].status; return `<details data-day="${two.map((p) => p.day).join(" ")}" data-pair="${n}" data-st="${st}" data-q="${esc(two.map((p) => [p.num, pid(p), p.name, p.extId || "", p.email || ""].join(" ")).join(" ").toLowerCase())}" ${opened.has(n) ? "open" : ""}><summary><b class="num">${two[0].num}</b><span class="names">${two.map((p) => `<bdi>${esc(p.name)}</bdi>`).join("")}</span><span class="st s-${st}">${t(st)}</span></summary><div class="pairhead"><select class="s-${st}" data-status="${n}" aria-label="${t("status")}">${["new", "recording", "done"].map((k) => `<option value="${k}" ${st === k ? "selected" : ""}>${t(k)}</option>`).join("")}</select><button class="bad" data-unpair="${n}">${t("unpair")}</button></div>${two.map((p) => person(p)).join("")}</details>`; }).join("")}</div><button id="more" class="wide">${lang === "ar" ? "اعرض المزيد" : "Show more"}</button>`)}${exportsCard}<div class="card">${L("Accounts and chat link for your people", "لينك دخول الحسابات والشات للمشتركين")}<p dir="ltr"><b>${new URL("conv-chat.html", location.href).href}</b></p></div>`);
+  ${sec("pairs", `${t("pairs")} (${pairs.length})`, `<input id="q" type="search" placeholder="${lang === "ar" ? "ابحث بالاسم أو الإيميل أو رقم الثنائي" : "Search name, email or pair number"}" aria-label="${lang === "ar" ? "بحث" : "Search"}" value="${esc(q)}" dir="auto"><label>${L("Registration day", "يوم التسجيل")}<input id="day" type="date" value="${day}"></label><div class="filters">${["", "new", "recording", "done"].map((k) => `<button data-f="${k}">${k ? t(k) : lang === "ar" ? "الكل" : "All"} <span>${pairs.filter((n) => !k || people.find((p) => p.pair === n).status === k).length}</span></button>`).join("")}</div><div class="rows">${pairs.map((n) => { const two = people.filter((p) => p.pair === n), st = two[0].status; return `<details data-day="${two.map((p) => p.day).join(" ")}" data-pair="${n}" data-st="${st}" data-q="${esc(two.map((p) => [p.num, pid(p), p.name, p.extId || "", p.email || "", cname(p.country)].join(" ")).join(" ").toLowerCase())}" ${opened.has(n) ? "open" : ""}><summary><b class="num">${two[0].num}</b><span class="names">${two.map((p) => `<bdi>${esc(p.name)}</bdi>`).join("")}</span><span class="st s-${st}">${t(st)}</span></summary><div class="pairhead"><select class="s-${st}" data-status="${n}" aria-label="${t("status")}">${["new", "recording", "done"].map((k) => `<option value="${k}" ${st === k ? "selected" : ""}>${t(k)}</option>`).join("")}</select><button class="bad" data-unpair="${n}">${t("unpair")}</button></div>${two.map((p) => person(p)).join("")}</details>`; }).join("")}</div><button id="more" class="wide">${lang === "ar" ? "اعرض المزيد" : "Show more"}</button>`)}${exportsCard}<div class="card">${L("Accounts and chat link for your people", "لينك دخول الحسابات والشات للمشتركين")}<p dir="ltr"><b>${new URL("conv-chat.html", location.href).href}</b></p></div>`);
   all("details.sec").forEach((d) => d.addEventListener("toggle", () => shown[d.open ? "add" : "delete"](d.dataset.sec)));
 
   on("[data-x]", "click", (b) => run(() => download(b.dataset.x, b.dataset.d)));
