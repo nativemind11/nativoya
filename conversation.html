@@ -34,6 +34,11 @@ input,select{display:block;width:100%;margin-top:4px;padding:12px 14px;font:inhe
 button,.btn{font:600 .95rem Outfit,Cairo,sans-serif;padding:9px 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;text-decoration:none}
 .pri{background:var(--main);border-color:var(--main);color:#fff}.wide{width:100%;padding:13px}.bad{color:var(--a)}
 .scroll{overflow-x:auto;margin:10px 0 8px}
+#chatframe{display:block;width:100%;height:65vh;border:1px solid var(--line);border-radius:18px}#chatframe[hidden]{display:none}
+body.me .hero{display:none}body.me main{display:flex;flex-direction:column;min-height:100dvh;padding-top:10px;padding-bottom:10px}
+body.me header{margin-bottom:8px}body.me #chatframe{flex:1;height:auto;min-height:460px;margin-inline:auto}
+.mecard{padding:14px 16px;margin-bottom:10px}.metop{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}.metop h3{margin:0}.metop button{flex:none;padding:6px 14px;font-size:.85rem}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.chips span{border:1px solid var(--line);border-radius:20px;padding:3px 12px;font-size:.85rem;font-weight:600}
 .sec>summary{padding:0;background:none!important}.sec>summary h3{margin:0;flex:1}.sec>summary::after{content:"▾";font-size:1.3rem;color:var(--main)}.sec[open]>summary::after{content:"▴"}.sec[open]>summary{margin-bottom:14px}.inner.sec{border-top:1px solid var(--line);margin-top:8px;padding-top:4px}table{width:100%;border-collapse:collapse;white-space:nowrap}th{background:var(--main);color:#fff}th,td{padding:10px;text-align:center;border-bottom:1px solid var(--line)}
 tbody:nth-of-type(even){background:var(--bg)}tbody{border-bottom:3px solid var(--line)}td select{min-width:130px;margin:0}td input{width:20px;height:20px;margin:0}
 .s-new{border-color:#e0a100}.s-recording{border-color:#4c8dff}.s-done{border-color:#22a860}
@@ -64,7 +69,7 @@ summary{display:flex;gap:12px;align-items:center;padding:10px 14px;cursor:pointe
 <div class="hero"><div class="bub" aria-hidden="true"><i></i><i></i></div><h1 id="title"></h1><div class="mute" id="sub"></div></div>
 <div id="msg" role="alert"></div>
 <div id="app"></div>
-<iframe id="chatframe" class="narrow" title="Chat" hidden style="display:block;width:100%;height:min(620px,80vh);border:1px solid var(--line);border-radius:20px;margin-bottom:18px"></iframe>
+<iframe id="chatframe" class="narrow" title="Chat" hidden ></iframe>
 <dialog id="dlg"></dialog>
 </main>
 <script>
@@ -137,7 +142,9 @@ async function joinStart() {
 let mine;
 function meDraw() {
   const m = mine, state = m.partner ? t(m.status) : t("waitP");
-  $("#app").innerHTML = `<div class="narrow">${changed ? `<div class="card" role="status"><b>${t("changed")}</b></div>` : ""}<div class="card"><h3 dir="auto">${esc(m.name)}</h3><div class="mute"><bdi>${pid(m)}</bdi> · ${t("team")} <bdi>${esc(m.leader)}</bdi></div><p>${t("yourStatus")}</p><div class="big">${state}</div></div><div class="card"><h3>${t("yourPartner")}</h3>${m.partner ? `<div class="big" dir="auto">${esc(m.partner.name)}</div><div>${t(m.partner.gender)} · <bdi>${pid(m.partner)}</bdi></div>` : t("noP") + partnerBox(m.joinCode, m.ref)}</div><p><b>${m.partner ? (lang === "ar" ? "ده الشات اللي هتكلم عليه شريكك." : "This is the chat where you will talk with your partner.") : (lang === "ar" ? "لما الليدر يسجلك مع شريك هتكلمه من خلال الشات ده." : "When your leader pairs you with a partner, you will talk with them in this chat.")}</b></p><p class="mute">${t("auto")}</p><button id="leave">${lang === "ar" ? "تسجيل الخروج" : "Sign out"}</button></div>`;
+  document.body.classList.add("me"); // participant view: compact details on top, chat fills the screen
+  const bye = lang === "ar" ? "خروج" : "Sign out";
+  $("#app").innerHTML = `<div class="narrow">${changed ? `<div class="card" role="status"><b>${t("changed")}</b></div>` : ""}<div class="card mecard"><div class="metop"><div><h3 dir="auto">${esc(m.name)}</h3><div class="mute"><bdi>${pid(m)}</bdi> · ${t("team")} <bdi>${esc(m.leader)}</bdi></div></div><button id="leave">${bye}</button></div><div class="chips"><span>${state}</span>${m.partner ? `<span>${t("yourPartner")}: <bdi>${esc(m.partner.name)}</bdi> · <bdi>${pid(m.partner)}</bdi></span>` : ""}</div>${m.partner ? "" : `<hr>${partnerBox(m.joinCode, m.ref)}<p class="mute">${lang === "ar" ? "لما الليدر يسجلك مع شريك هتكلمه من خلال الشات ده." : "When your leader pairs you with a partner, you will talk with them in this chat."}</p>`}</div></div>`;
   bindShare();
   on("#leave", "click", () => { try { localStorage.removeItem("conv_account"); } catch (e) {} location.href = "conv-chat.html"; });
   // the chat lives outside #app, so the page refresh never reloads it (only a language change does)
