@@ -153,12 +153,12 @@ router.patch("/me/:token", wrap(async (req) => {
 const badLogin = createLimiter(8), sending = createLimiter(40);
 router.post("/login", wrap(async (req) => {
   const typed = String(req.body.login || "").trim().toLowerCase(), phone = normPhone(typed);
-  // sign in with the WhatsApp number; people registered before it existed use their email until they add one
-  const [where, value] = typed.includes("@") ? ["phone IS NULL AND lower(email)=$1", typed] : ["phone=$1", phone];
+  // sign in with the email; the WhatsApp number works only for old accounts that have no email
+  const [where, value] = typed.includes("@") ? ["lower(email)=$1", typed] : ["COALESCE(email,'')='' AND phone=$1", phone];
   const hit = value ? (await pool.query(`SELECT token FROM conv_people WHERE ${where} ORDER BY id DESC LIMIT 1`, [value])).rows[0] : null;
   if (hit) return { token: hit.token };
   if (badLogin(ipOf(req))) throw fail(429, "Too many tries, wait a minute|محاولات كتير، استنى دقيقة");
-  throw fail(401, "This number is not registered|الرقم ده مش متسجل");
+  throw fail(401, "This email is not registered|الإيميل ده مش متسجل");
 }));
 async function chatters(token) {
   const me = (await pool.query("SELECT id, team_id, pair_no FROM conv_people WHERE token=$1", [token])).rows[0];
